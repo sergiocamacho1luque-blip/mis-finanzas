@@ -1,0 +1,252 @@
+/* Mis finanzas — almacenamiento local (sin internet) + sincronización con Supabase.
+   Expone window.claude.use('db' | 'dictation' | 'user') con la misma forma que usaba la app. */
+(function () {
+  'use strict';
+  const SB_URL = 'https://ahcwuswzinvsqqrqhzul.supabase.co';
+  const SB_KEY = 'sb_publishable_6pqScyRh-ffFY7eqCit2mw_-1A0bEBr';
+  const LS_SESS = 'fin_sess', LS_PULL = 'fin_lastpull';
+  const DBNAME = 'mis-finanzas', STORE = 'docs';
+
+  // ---------- utilidades ----------
+  const ls = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (_) {} }
+  };
+  const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const deep = (o) => JSON.parse(JSON.stringify(o));
+  const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+  function merge(a, b) { const r = Object.assign({}, a); for (const k in b) { r[k] = isObj(b[k]) && isObj(a[k]) ? merge(a[k], b[k]) : b[k]; } return r; }
+
+  // ---------- IndexedDB ----------
+  let idb = null;
+  function openIDB() {
+    return new Promise((res) => {
+      try {
+        const rq = indexedDB.open(DBNAME, 1);
+        rq.onupgradeneeded = () => { rq.result.createObjectStore(STORE, { keyPath: 'k' }); };
+        rq.onsuccess = () => { idb = rq.result; res(idb); };
+        rq.onerror = () => res(null);
+      } catch (_) { res(null); }
+    });
+  }
+  function idbAll() {
+    return new Promise((res) => {
+      if (!idb) return res([]);
+      try { const rq = idb.transaction(STORE).objectStore(STORE).getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => res([]); } catch (_) { res([]); }
+    });
+  }
+  const pendingPuts = new Map();
+  let flushT = null;
+  function idbPut(rec) { pendingPuts.set(rec.k, rec); clearTimeout(flushT); flushT = setTimeout(flushIDB, 50); }
+  function flushIDB() {
+    if (!idb || !pendingPuts.size) return;
+    try { const tx = idb.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE); for (const r of pendingPuts.values()) st.put(r); pendingPuts.clear(); } catch (_) {}
+  }
+  function idbClear() { return new Promise((res) => { if (!idb) return res(); try { const tx = idb.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); } catch (_) { res(); } }); }
+
+  // ---------- memoria + oyentes ----------
+  const mem = new Map(); // k -> {k,col,id,data,deleted,client_ts,dirty}
+  const colListeners = new Map(), docListeners = new Map();
+  let notifyQ = new Set(), notifyT = null;
+  function touch(col, k) { notifyQ.add('c:' + col); notifyQ.add('d:' + k); if (!notifyT) notifyT = setTimeout(runNotify, 0); }
+  function runNotify() {
+    notifyT = null; const q = notifyQ; notifyQ = new Set();
+    for (const key of q) {
+      if (key.startsWith('c:')) { const col = key.slice(2); const ls_ = colListeners.get(col); if (ls_) { const snap = colSnap(col); ls_.forEach((f) => { try { f(snap); } catch (e) { console.error(e); } }); } }
+      else { const k = key.slice(2); const ls_ = docListeners.get(k); if (ls_) { const snap = docSnap(k); ls_.forEach((f) => { try { f(snap); } catch (e) { console.error(e); } }); } }
+    }
+    updateStatus();
+  }
+  const meta = { fromCache: false, hasPendingWrites: false };
+  function mkDocSnap(id, rec) { const d = rec && !rec.deleted ? rec.data : undefined; return { id, exists: !!d, data: () => (d ? deep(d) : undefined), metadata: meta }; }
+  function docSnap(k) { const rec = mem.get(k); return mkDocSnap(k.split('/').pop(), rec); }
+  function colSnap(col) {
+    const docs = []; for (const r of mem.values()) if (r.col === col && !r.deleted) docs.push(mkDocSnap(r.id, r));
+    docs.sort((a, b) => (a.id < b.id ? -1 : 1));
+    return { docs, size: docs.length, empty: !docs.length, metadata: meta, docChanges: () => [] };
+  }
+  function write(col, id, data, deleted) {
+    const k = col + '/' + id, now = Date.now();
+    const rec = { k, col, id, data: deleted ? {} : deep(data), deleted: !!deleted, client_ts: now, dirty: true };
+    mem.set(k, rec); idbPut(rec); touch(col, k); scheduleSync(800);
+  }
+  function splitPath(p) { const s = String(p).split('/').filter(Boolean); return s; }
+
+  function docRef(col, id) {
+    const k = col + '/' + id;
+    return {
+      id, path: k,
+      async get() { return docSnap(k); },
+      async set(data) { write(col, id, data, false); },
+      async update(data) { const cur = mem.get(k); if (!cur || cur.deleted) throw { code: 'invalid_argument', message: 'no existe' }; write(col, id, merge(cur.data, data), false); },
+      async delete() { write(col, id, null, true); },
+      onSnapshot(next) { let s = docListeners.get(k); if (!s) docListeners.set(k, (s = new Set())); s.add(next); setTimeout(() => next(docSnap(k)), 0); return () => s.delete(next); },
+      collection(sub) { return colRef(k + '/' + sub); }
+    };
+  }
+  function colRef(col) {
+    return {
+      path: col,
+      doc(id) { return docRef(col, id || rid()); },
+      async add(data) { const r = docRef(col, rid()); await r.set(data); return r; },
+      async get() { return colSnap(col); },
+      where() { return this; }, orderBy() { return this; }, limit() { return this; },
+      onSnapshot(next) { let s = colListeners.get(col); if (!s) colListeners.set(col, (s = new Set())); s.add(next); setTimeout(() => next(colSnap(col)), 0); return () => s.delete(next); }
+    };
+  }
+  const DB = {
+    doc(p) { const s = splitPath(p); return docRef(s.slice(0, -1).join('/'), s[s.length - 1]); },
+    collection(p) { return colRef(splitPath(p).join('/')); }
+  };
+
+  // ---------- autenticación ----------
+  let sess = ls.get(LS_SESS);
+  async function authReq(path, body) {
+    const r = await fetch(SB_URL + '/auth/v1/' + path, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.msg || j.error_description || j.message || ('Error ' + r.status));
+    return j;
+  }
+  function saveSess(j) {
+    if (!j || !j.access_token) return false;
+    sess = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, user: { id: j.user && j.user.id, email: j.user && j.user.email } };
+    ls.set(LS_SESS, sess); return true;
+  }
+  async function refresh() {
+    if (!sess || !sess.refresh_token) throw new Error('sin sesión');
+    const j = await authReq('token?grant_type=refresh_token', { refresh_token: sess.refresh_token });
+    saveSess(j);
+  }
+  async function token() {
+    if (!sess) throw new Error('sin sesión');
+    if (Date.now() > sess.expires_at - 60000) await refresh();
+    return sess.access_token;
+  }
+  async function api(path, opts = {}, retry = true) {
+    const t = await token();
+    const r = await fetch(SB_URL + '/rest/v1/' + path, Object.assign({}, opts, { headers: Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, opts.headers || {}) }));
+    if (r.status === 401 && retry) { await refresh(); return api(path, opts, false); }
+    if (!r.ok) { const tx = await r.text().catch(() => ''); throw new Error('HTTP ' + r.status + ' ' + tx.slice(0, 120)); }
+    return r;
+  }
+
+  // ---------- sincronización ----------
+  let syncing = false, syncT = null, lastErr = '', lastOk = 0;
+  function scheduleSync(ms) { clearTimeout(syncT); syncT = setTimeout(sync, ms || 0); }
+  const pendingCount = () => { let n = 0; for (const r of mem.values()) if (r.dirty) n++; return n; };
+  async function sync() {
+    if (syncing || !sess) return; if (!navigator.onLine) { updateStatus(); return; }
+    syncing = true; updateStatus();
+    try {
+      // subir
+      const dirty = [...mem.values()].filter((r) => r.dirty);
+      for (let i = 0; i < dirty.length; i += 200) {
+        const batch = dirty.slice(i, i + 200);
+        await api('docs?on_conflict=user_id,col,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(batch.map((r) => ({ col: r.col, id: r.id, data: r.data, deleted: r.deleted, client_ts: r.client_ts }))) });
+        for (const r of batch) { const cur = mem.get(r.k); if (cur && cur.client_ts === r.client_ts) { cur.dirty = false; idbPut(cur); } }
+      }
+      // bajar
+      let last = ls.get(LS_PULL) || '1970-01-01T00:00:00Z', more = true, changed = false;
+      while (more) {
+        const r = await api('docs?select=col,id,data,deleted,client_ts,updated_at&updated_at=gt.' + encodeURIComponent(last) + '&order=updated_at.asc&limit=1000');
+        const rows = await r.json();
+        for (const row of rows) {
+          const k = row.col + '/' + row.id, cur = mem.get(k);
+          if (cur && cur.dirty && cur.client_ts > (row.client_ts || 0)) { last = row.updated_at; continue; }
+          const rec = { k, col: row.col, id: row.id, data: row.data || {}, deleted: !!row.deleted, client_ts: row.client_ts || 0, dirty: false };
+          if (!cur || cur.client_ts !== rec.client_ts || cur.deleted !== rec.deleted || JSON.stringify(cur.data) !== JSON.stringify(rec.data)) { mem.set(k, rec); idbPut(rec); touch(rec.col, k); changed = true; }
+          last = row.updated_at;
+        }
+        ls.set(LS_PULL, last); more = rows.length === 1000;
+      }
+      lastErr = ''; lastOk = Date.now();
+    } catch (e) { lastErr = String(e && e.message || e); console.warn('sync', e); }
+    syncing = false; updateStatus();
+    if (pendingCount() && navigator.onLine && !lastErr) scheduleSync(1500);
+  }
+  addEventListener('online', () => scheduleSync(300));
+  addEventListener('offline', updateStatus);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(200); });
+  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 25000);
+
+  // ---------- estado visible ----------
+  function statusText() {
+    const n = pendingCount();
+    if (!navigator.onLine) return { t: n ? 'Sin conexión · ' + n + ' por subir' : 'Sin conexión · guardado en el celular', c: '#d9822b' };
+    if (syncing) return { t: 'Sincronizando…', c: '#7cc7e0' };
+    if (lastErr) return { t: n ? 'No se pudo subir · ' + n + ' pendientes' : 'Error de conexión', c: '#ff7070' };
+    return { t: n ? n + ' por subir' : 'Sincronizado', c: '#4fd18b' };
+  }
+  function updateStatus() {
+    const el = document.getElementById('syncpill'); if (!el) return;
+    const s = statusText(); el.querySelector('span').textContent = s.t; el.querySelector('i').style.background = s.c;
+    const a = document.getElementById('acc-email'); if (a && sess) a.textContent = sess.user && sess.user.email || '';
+    const b = document.getElementById('acc-sync'); if (b) b.textContent = s.t + (lastOk ? ' · última vez ' + new Date(lastOk).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '');
+  }
+  window.FIN_SYNC = { now: () => sync(), status: statusText, email: () => sess && sess.user && sess.user.email, async logout() { sess = null; ls.del(LS_SESS); ls.del(LS_PULL); mem.clear(); await idbClear(); location.reload(); } };
+
+  // ---------- pantalla de inicio de sesión ----------
+  function loginUI() {
+    return new Promise((resolve) => {
+      const w = document.createElement('div');
+      w.id = 'login';
+      w.innerHTML = `<style>#login{position:fixed;inset:0;z-index:50;background:#13242e;color:#eef6f8;display:grid;place-items:center;padding:20px;font:16px/1.5 Overpass,system-ui,sans-serif}
+        #login form{width:min(380px,100%);display:grid;gap:12px}#login h1{font-size:34px;line-height:1.05;margin:0 0 4px}#login p{margin:0;opacity:.8}
+        #login input{min-height:48px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 14px;font-size:16px}
+        #login button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#login .p{background:#ff4fa7;color:#fff}#login .g{background:none;color:#eef6f8;border:1px solid #ffffff44}
+        #login .m{min-height:22px;font-size:14px;color:#ffb3b3}</style>
+        <form autocomplete="on"><h1>Mis finanzas</h1><p>Entra con tu cuenta. Tus datos se guardan en tu celular y se sincronizan cuando hay internet.</p>
+        <input type="email" name="email" placeholder="Correo" required autocomplete="email"><input type="password" name="pw" placeholder="Contraseña (mínimo 6)" required minlength="6" autocomplete="current-password">
+        <div class="m" id="lmsg"></div><button class="p" type="submit">Entrar</button><button class="g" type="button" id="lsign">Crear cuenta nueva</button></form>`;
+      document.body.appendChild(w);
+      const f = w.querySelector('form'), msg = w.querySelector('#lmsg');
+      async function go(signup) {
+        const email = f.email.value.trim(), pw = f.pw.value;
+        if (!email || pw.length < 6) { msg.textContent = 'Escribe tu correo y una contraseña de al menos 6 caracteres.'; return; }
+        if (!navigator.onLine) { msg.textContent = 'Para entrar la primera vez necesitas internet.'; return; }
+        msg.textContent = signup ? 'Creando tu cuenta…' : 'Entrando…';
+        try {
+          const j = signup ? await authReq('signup', { email, password: pw }) : await authReq('token?grant_type=password', { email, password: pw });
+          if (saveSess(j)) { w.remove(); resolve(); }
+          else msg.textContent = 'Cuenta creada. Revisa tu correo, confirma tu cuenta y luego toca “Entrar”.';
+        } catch (e) { const t = String(e.message || e); msg.textContent = /confirm/i.test(t) ? 'Primero confirma tu correo (revisa tu bandeja y spam).' : /invalid/i.test(t) ? 'Correo o contraseña incorrectos.' : /registered|exists/i.test(t) ? 'Ese correo ya tiene cuenta: toca “Entrar”.' : 'No se pudo: ' + t; }
+      }
+      f.addEventListener('submit', (e) => { e.preventDefault(); go(false); });
+      w.querySelector('#lsign').onclick = () => go(true);
+    });
+  }
+
+  // ---------- dictado (Web Speech API) ----------
+  function makeDictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+    let rec = null, P = null, Fi = null, St = null;
+    return {
+      start() { return new Promise((res, rej) => { try { rec = new SR(); rec.lang = 'es-CO'; rec.interimResults = true; rec.continuous = false;
+        rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) Fi && Fi({ text: t }); else P && P({ text: t }); } };
+        rec.onerror = (e) => { St && St({ state: 'idle', reason: e.error }); if (e.error === 'not-allowed') rej({ code: 'not_granted' }); };
+        rec.onend = () => St && St({ state: 'idle', reason: 'stopped' });
+        rec.start(); St && St({ state: 'listening' }); res(); } catch (e) { rej(e); } }); },
+      async stop() { try { rec && rec.stop(); } catch (_) {} },
+      onPartial(f) { P = f; }, onFinal(f) { Fi = f; }, onState(f) { St = f; }
+    };
+  }
+
+  // ---------- arranque ----------
+  const ready = (async () => {
+    await openIDB();
+    for (const r of await idbAll()) mem.set(r.k, r);
+    if (!sess) await loginUI();
+    scheduleSync(100);
+    return DB;
+  })();
+  window.claude = {
+    use(name) {
+      if (name === 'db') return ready;
+      if (name === 'dictation') return Promise.resolve(makeDictation());
+      if (name === 'user') return ready.then(() => ({ id: async () => sess && sess.user && sess.user.id }));
+      return Promise.resolve(null);
+    }
+  };
+  setInterval(updateStatus, 15000);
+})();
