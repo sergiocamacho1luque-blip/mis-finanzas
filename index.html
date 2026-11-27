@@ -53,6 +53,7 @@ h2:first-child{margin-top:4px}
 .qbox input{flex:1;border:0;background:none;font-size:17px;padding:10px 0;outline:none}
 .icon{width:44px;height:44px;border-radius:12px;border:0;background:var(--seabg);display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
+#mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px}#mic svg{width:24px;height:24px}
 .icon.live{background:var(--acc);color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.icon.live{animation:none}}
@@ -235,11 +236,11 @@ body.oculto input:focus{filter:none}
   <h2>Anota rápido</h2>
   <form id="qform" autocomplete="off">
     <div class="qbox"><input id="q" placeholder="Ej: 35 mil almuerzo con Nequi" aria-label="Escribe un movimiento">
-      <button type="button" class="icon" id="mic" aria-label="Dictar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button type="button" class="icon" id="mic" aria-label="Hablar para anotar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button class="pri">Anotar</button></div>
   </form>
   <div class="chips" id="ex"></div>
-  <p class="hint">Escribe como hablas. Te muestro lo que entendí y confirmas antes de guardar.</p>
+  <p class="hint">Toca el micrófono 🎤 y di, por ejemplo: «gasté 20 mil en taxi con Nequi». También puedes escribirlo. Te muestro lo que entendí y confirmas antes de guardar.</p>
   <div id="i-cuadre"></div>
   <div id="i-prueba"></div>
   <div id="i-pend"></div>
@@ -1232,11 +1233,18 @@ for(const k of['aporte','tope']){const el=$('#c-'+k);el.addEventListener('input'
 async function saveCfg(p){Object.assign(S.cfg,p);renderAll();if(!db)return;try{await db.doc('config/main').set(Object.assign({},S.cfg))}catch(_){toast('No se pudo guardar el ajuste.')}}
 
 // ---------- dictado ----------
-let base='';$('#mic').onclick=()=>{if(!dict)return;const st=$('#mic').classList.contains('live');if(st){dict.stop().catch(()=>{});return}
- base=$('#q').value?$('#q').value+' ':'';dict.start().catch(e=>{if(e&&e.code==='not_granted'){$('#mic').hidden=true}})};
-claude.use('dictation').then(d=>{if(!d)return;dict=d;$('#mic').hidden=false;
+let base='',autoGo=false;$('#mic').hidden=false;
+const micHelp=()=>{const q=$('#q');q.focus();toast('Toca el micrófono 🎤 de tu teclado y dicta, por ejemplo: «gasté 20 mil en taxi con Nequi»')};
+$('#mic').onclick=()=>{if(!dict){micHelp();return}const st=$('#mic').classList.contains('live');if(st){dict.stop().catch(()=>{});return}
+ base=$('#q').value?$('#q').value+' ':'';autoGo=true;$('#q').placeholder='Te escucho… di qué gastaste o recibiste';
+ dict.start().catch(e=>{autoGo=false;$('#q').placeholder='Ej: 35 mil almuerzo con Nequi';if(e&&e.code==='not_granted'){toast('Dale permiso de micrófono a la app: toca el candado o los ajustes de la app → Permisos → Micrófono → Permitir. Mientras tanto puedes usar el micrófono del teclado.')}else micHelp()})};
+claude.use('dictation').then(d=>{if(!d)return;dict=d;
  d.onPartial(({text})=>{$('#q').value=base+text});d.onFinal(({text})=>{base+=text+' ';$('#q').value=base});
- d.onState(({state})=>{const live=state==='listening';$('#mic').classList.toggle('live',live);if(!live&&base.trim()){$('#q').value=base.trim();base=''}})}).catch(()=>{});
+ d.onState(({state,reason})=>{const live=state==='listening';$('#mic').classList.toggle('live',live);if(live)return;
+  $('#q').placeholder='Ej: 35 mil almuerzo con Nequi';
+  if(reason==='not-allowed'||reason==='service-not-allowed'){autoGo=false;return}
+  if(reason==='network'){toast('El dictado necesita internet. Sin conexión usa el micrófono de tu teclado.');autoGo=false}
+  if(base.trim()){$('#q').value=base.trim();base='';if(autoGo){autoGo=false;$('#qform').requestSubmit()}}else if(autoGo){autoGo=false;if(reason!=='network')toast('No te escuché. Toca el micrófono e intenta de nuevo.')}})}).catch(()=>{});
 
 // ---------- datos ----------
 renderAll();

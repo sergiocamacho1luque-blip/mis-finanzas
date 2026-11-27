@@ -1,5 +1,5 @@
 /* Mis finanzas — service worker: la app abre sin internet. */
-const VERSION = 'v3-2026-11-27';
+const VERSION = 'v4-2026-11-27';
 const CACHE = 'mis-finanzas-' + VERSION;
 const SHELL = ['./', './index.html', './store.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); });
