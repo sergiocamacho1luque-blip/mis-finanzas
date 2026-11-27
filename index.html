@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Mis finanzas</title>
+<title>Finanzas by Rayito</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#13242e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mis finanzas">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +35,7 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.brand{margin:0 0 6px;font-weight:800;font-size:17px;letter-spacing:.2px;line-height:1.2}.brand span{font-weight:500;font-size:11px;opacity:.7;margin-left:2px}
 header{background:var(--head);color:#eef6f8;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
 header .mes{font-size:14px;opacity:.75;margin:0;padding-inline-end:230px}
 header .big{font-size:clamp(36px,9vw,52px);font-weight:800;line-height:1.05;margin:4px 0 2px;white-space:nowrap}
@@ -220,6 +221,7 @@ body.oculto input:focus{filter:none}
 <header><div class="wrap" style="position:relative">
   <button type="button" id="eye" class="icon" aria-pressed="false" aria-label="Modo oculto" style="position:absolute;top:0;right:16px;background:#ffffff1f;color:#eef6f8;width:auto;padding:0 12px;gap:6px;display:flex;align-items:center;font-size:13px;font-weight:600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="eye-i"></svg><span id="eye-t">Ocultar</span></button>
   <button type="button" id="vpb" class="icon" aria-label="Cambiar vista: computador, celular o tableta" style="position:absolute;top:0;right:132px;background:#ffffff1f;color:#eef6f8;width:auto;padding:0 12px;gap:6px;display:flex;align-items:center;font-size:13px;font-weight:600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6"/><rect x="17" y="8" width="5" height="11" rx="1"/></svg><span>Vista</span></button>
+  <p class="brand">Finanzas <span>by Rayito</span></p>
   <p class="mes" id="h-mes">Este mes</p>
   <button type="button" id="syncpill" style="display:inline-flex;align-items:center;gap:6px;border:0;background:#ffffff14;color:#eef6f8;border-radius:999px;padding:2px 10px;font-size:12px;min-height:26px;margin:4px 0 0;cursor:pointer"><i style="width:8px;height:8px;border-radius:50%;background:#7cc7e0;display:inline-block"></i><span>Cargando…</span></button>
   <p class="big" id="h-bal">$0</p>

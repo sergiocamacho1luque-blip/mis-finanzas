@@ -196,7 +196,7 @@
         #login input{min-height:48px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 14px;font-size:16px}
         #login button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#login .p{background:#ff4fa7;color:#fff}#login .g{background:none;color:#eef6f8;border:1px solid #ffffff44}
         #login .m{min-height:22px;font-size:14px;color:#ffb3b3}</style>
-        <form autocomplete="on"><h1>Mis finanzas</h1><p>Entra con tu cuenta. Tus datos se guardan en tu celular y se sincronizan cuando hay internet.</p>
+        <form autocomplete="on"><h1>Finanzas <small style="font-size:13px;font-weight:500;opacity:.65">by Rayito</small></h1><p>Entra con tu cuenta. Tus datos se guardan en tu celular y se sincronizan cuando hay internet.</p>
         <input type="email" name="email" placeholder="Correo" required autocomplete="email"><input type="password" name="pw" placeholder="Contraseña (mínimo 6)" required minlength="6" autocomplete="current-password">
         <div class="m" id="lmsg"></div><button class="p" type="submit">Entrar</button><button class="g" type="button" id="lsign">Crear cuenta nueva</button></form>`;
       document.body.appendChild(w);
