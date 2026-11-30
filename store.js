@@ -5,7 +5,7 @@
   const SB_URL = 'https://ahcwuswzinvsqqrqhzul.supabase.co';
   const SB_KEY = 'sb_publishable_6pqScyRh-ffFY7eqCit2mw_-1A0bEBr';
   const LS_SESS = 'fin_sess', LS_PULL = 'fin_lastpull', LS_CONS = 'fin_consent';
-  const POLICY_V = '2026-11-30', POLICY_URL = 'politica-privacidad.html';
+  const POLICY_V = '2026-11-30-v2', POLICY_URL = 'politica-privacidad.html';
   const DBNAME = 'mis-finanzas', STORE = 'docs';
 
   // ---------- utilidades ----------
@@ -180,6 +180,69 @@
     await api('rpc/delete_my_account', { method: 'POST', body: '{}' });
     sess = null; ls.del(LS_SESS); ls.del(LS_PULL); ls.del(LS_CONS); mem.clear(); await idbClear();
   }
+
+  // ---------- voz: grabar y convertir a texto en el servidor (funciona en iPhone, Samsung y todos) ----------
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac']) if (MediaRecorder.isTypeSupported(m)) return m;
+    return '';
+  }
+  function voiceErr(code, msg) { const e = new Error(msg || code); e.code = code; return e; }
+  window.FIN_VOICE = {
+    supported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder),
+    // Graba hasta que la persona deja de hablar (o toca otra vez). Devuelve { done: Promise<Blob>, stop() }
+    record(opts = {}) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ac = AC ? new AC() : null;             // creado dentro del toque (requisito de iPhone)
+      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      let mr = null, stream = null, raf = 0, stopped = false, forceStop = null;
+      const done = (async () => {
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        catch (e) { if (ac) ac.close().catch(() => {}); throw voiceErr(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'nomic'); }
+        const mime = pickMime(); const chunks = [];
+        mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+        const ended = new Promise((res) => { mr.onstop = res; });
+        mr.start(250);
+        // detector de silencio: termina 1,3 s después de que dejas de hablar
+        const t0 = performance.now(); let spoke = false, lastVoice = t0, floor = 0.008;
+        const stopNow = () => { if (stopped) return; stopped = true; cancelAnimationFrame(raf); try { mr.state !== 'inactive' && mr.stop(); } catch (_) {} };
+        forceStop = stopNow;
+        if (ac) {
+          try {
+            const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
+            const buf = new Float32Array(an.fftSize);
+            const tick = () => {
+              if (stopped) return;
+              an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+              const rms = Math.sqrt(sum / buf.length), now = performance.now();
+              if (now - t0 < 400) floor = Math.max(floor, rms * 1.6);
+              const loud = rms > Math.max(0.015, floor * 1.8);
+              if (loud) { spoke = true; lastVoice = now; }
+              opts.onLevel && opts.onLevel(Math.min(1, rms / 0.12));
+              if ((spoke && now - lastVoice > 1300) || (!spoke && now - t0 > 7000) || now - t0 > 25000) return stopNow();
+              raf = requestAnimationFrame(tick);
+            };
+            raf = requestAnimationFrame(tick);
+          } catch (_) { setTimeout(stopNow, 8000); }
+        } else setTimeout(stopNow, 8000);
+        await ended;
+        stream.getTracks().forEach((t) => t.stop()); if (ac) ac.close().catch(() => {});
+        return new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] });
+      })();
+      return { done, stop: () => { if (forceStop) forceStop(); else stopped = true; } };
+    },
+    async transcribe(blob) {
+      if (!navigator.onLine) throw voiceErr('offline');
+      if (!sess) throw voiceErr('nosess');
+      const fd = new FormData(); fd.append('audio', blob, blob.type.includes('mp4') || blob.type.includes('aac') ? 'voz.m4a' : 'voz.webm');
+      const call = async () => fetch(SB_URL + '/functions/v1/transcribir', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (await token()) }, body: fd });
+      let r; try { r = await call(); if (r.status === 401) { await refresh(); r = await call(); } } catch (_) { throw voiceErr('offline'); }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw voiceErr(j.error || ('http' + r.status));
+      return String(j.text || '').trim();
+    }
+  };
 
   // ---------- sincronización ----------
   let syncing = false, syncT = null, lastErr = '', lastOk = 0;

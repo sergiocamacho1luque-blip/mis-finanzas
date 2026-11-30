@@ -32,7 +32,7 @@ th{width:34%;color:var(--mut);font-weight:600}
 <body>
 <header><div class="w">
   <h1>Política de tratamiento de datos personales</h1>
-  <p>Finanzas by Rayito · Versión 2026-11-30 · Vigente desde el 30 de noviembre de 2026</p>
+  <p>Finanzas by Rayito · Versión 2026-11-30-v2 · Vigente desde el 30 de noviembre de 2026</p>
   <a class="back" href="./index.html">← Volver a la app</a>
 </div></header>
 <main>
@@ -63,7 +63,7 @@ th{width:34%;color:var(--mut);font-weight:600}
 <li><b>Datos técnicos mínimos</b> generados por los proveedores de infraestructura para operar el servicio (por ejemplo, registros de acceso de seguridad).</li>
 </ul>
 <p>La app <b>no</b> solicita datos sensibles (artículo 5 de la Ley 1581), no accede a contactos, fotos ni ubicación, y no incluye publicidad ni herramientas de rastreo de terceros.</p>
-<p><b>Dictado por voz:</b> cuando el usuario usa el micrófono, el audio lo procesa el servicio de reconocimiento de voz del navegador o del sistema operativo de su dispositivo (por ejemplo, Google o Apple), bajo las condiciones de ese proveedor. La app recibe solo el texto resultante y no almacena audio.</p>
+<p><b>Dictado por voz:</b> cuando el usuario toca el micrófono de la app, esta graba únicamente mientras la persona habla (se detiene sola al detectar silencio) y envía el audio, por conexión cifrada, a un servicio de transcripción que lo convierte en texto. El texto se muestra al usuario para que lo confirme antes de guardarlo. La app no almacena el audio. Si el servicio de transcripción no está disponible, puede usarse el reconocimiento de voz del propio dispositivo (por ejemplo, Google o Apple), bajo las condiciones de ese proveedor.</p>
 <p><b>Recomendación al usuario:</b> no registrar números completos de tarjetas, cuentas bancarias, claves ni documentos de identidad. Para identificar un medio de pago basta un nombre o los últimos cuatro dígitos.</p>
 </section>
 
@@ -84,6 +84,7 @@ th{width:34%;color:var(--mut);font-weight:600}
 <h2>5. Encargados del tratamiento y transferencia internacional</h2>
 <table>
 <tr><th>Supabase, Inc.</th><td>Base de datos y autenticación. Servidores en Estados Unidos (región us-east-1). Actúa como Encargado por cuenta del Responsable.</td></tr>
+<tr><th>Groq, Inc.</th><td>Transcripción de las notas de voz (modelo Whisper), solo cuando el usuario usa el micrófono de la app. Servidores en Estados Unidos. Recibe el audio únicamente para convertirlo en texto y devolverlo; la app no conserva el audio.</td></tr>
 <tr><th>GitHub (Microsoft)</th><td>Alojamiento del código de la app (GitHub Pages). No almacena información financiera de los usuarios.</td></tr>
 <tr><th>Dispositivo del usuario</th><td>Copia local para funcionar sin internet, protegida por el bloqueo y el cifrado del propio dispositivo cuando están activos. Se elimina al cerrar sesión o borrar la cuenta.</td></tr>
 </table>
@@ -140,7 +141,7 @@ th{width:34%;color:var(--mut);font-weight:600}
 <section>
 <h2>11. Autorización y cambios a esta política</h2>
 <p>Al crear una cuenta, el usuario debe aceptar esta política de manera expresa; la aceptación queda registrada con fecha y versión. Si la política cambia de forma sustancial, se avisará dentro de la app y se pedirá una nueva aceptación antes de seguir tratando los datos.</p>
-<p class="mut">Versión 2026-11-30.</p>
+<p class="mut">Versión 2026-11-30-v2: se agrega la transcripción de voz (Groq) como encargado del tratamiento.</p>
 </section>
 
 </main>

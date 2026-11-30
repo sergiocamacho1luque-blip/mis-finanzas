@@ -54,7 +54,7 @@ h2:first-child{margin-top:4px}
 .qbox input{flex:1;border:0;background:none;font-size:17px;padding:10px 0;outline:none}
 .icon{width:44px;height:44px;border-radius:12px;border:0;background:var(--seabg);display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
-#mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px}#mic svg{width:24px;height:24px}
+#mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px;--lv:0;transition:box-shadow .08s}#mic.live{box-shadow:0 0 0 calc(4px + var(--lv)*14px) #c4106f44;box-shadow:0 0 0 calc(4px + var(--lv)*14px) color-mix(in srgb,var(--acc) 30%,transparent)}#mic.busy{opacity:.6;animation:micb 1s ease-in-out infinite}@keyframes micb{50%{opacity:1}}#mic svg{width:24px;height:24px}
 .pv{display:grid;gap:8px;margin-bottom:12px}.pv p{margin:0;font-size:15px}.pv a{color:var(--acc)}.pv-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}.pv-ok{color:var(--mute)}
 .icon.live{background:var(--acc);color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
@@ -365,7 +365,7 @@ body.oculto input:focus{filter:none}
     <li><b>Tu cuenta:</b> correo y contraseña. La contraseña se guarda con hash (bcrypt), nunca en texto legible.</li>
     <li><b>Lo que tú anotas:</b> movimientos, cuentas, deudas, bolsillos, gastos fijos, ingresos y categorías.</li>
     <li><b>Para qué:</b> solo para mostrarte tus finanzas, hacer cálculos y sincronizar tus dispositivos. No se venden, no se comparten con terceros para fines comerciales y no hay publicidad ni rastreadores.</li>
-    <li><b>Voz:</b> el dictado lo procesa el servicio de voz de tu celular. La app recibe solo el texto y no guarda audio.</li>
+    <li><b>Voz:</b> al tocar el micrófono, la app graba solo mientras hablas y envía ese audio cifrado a un servicio de transcripción (Groq, con el modelo Whisper) que lo convierte en texto. La app guarda solo el texto que confirmas; el audio no se almacena.</li>
     <li><b>Recomendación:</b> no escribas números completos de tarjetas ni claves; basta con un nombre o los últimos 4 dígitos.</li></ul></div>
   <div class="card pv"><b>Cómo se protegen</b><ul class="tips">
     <li><b>Cifrado en tránsito:</b> toda comunicación viaja por HTTPS (TLS).</li>
@@ -1280,7 +1280,7 @@ $('#pv-del').onclick=()=>{F={kind:'priv'};openSheet(`<h3>Borrar mi cuenta</h3>
 let base='',autoGo=false;$('#mic').hidden=false;
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const micHelp=()=>{const q=$('#q');q.focus();toast(IOS?'En iPhone: toca el micrófono 🎤 del teclado (abajo, a la derecha) y dicta, por ejemplo: «gasté 20 mil en taxi con Nequi». Luego toca Anotar.':'Toca el micrófono 🎤 de tu teclado y dicta, por ejemplo: «gasté 20 mil en taxi con Nequi». Luego toca Anotar.')};
-$('#mic').onclick=()=>{if(!dict){micHelp();return}const st=$('#mic').classList.contains('live');if(st){dict.stop().catch(()=>{});return}
+const nativeMic=()=>{if(!dict){micHelp();return}const st=$('#mic').classList.contains('live');if(st){dict.stop().catch(()=>{});return}
  base=$('#q').value?$('#q').value+' ':'';autoGo=true;$('#q').placeholder='Te escucho… di qué gastaste o recibiste';
  dict.start().catch(e=>{autoGo=false;$('#q').placeholder='Ej: 35 mil almuerzo con Nequi';if(e&&e.code==='not_granted'){toast('Dale permiso de micrófono a la app: toca el candado o los ajustes de la app → Permisos → Micrófono → Permitir. Mientras tanto puedes usar el micrófono del teclado.')}else micHelp()})};
 claude.use('dictation').then(d=>{if(!d)return;dict=d;
@@ -1290,6 +1290,32 @@ claude.use('dictation').then(d=>{if(!d)return;dict=d;
   if(reason==='not-allowed'||reason==='service-not-allowed'){autoGo=false;base='';micHelp();return}
   if(reason==='network'){toast('El dictado necesita internet. Sin conexión usa el micrófono de tu teclado.');autoGo=false}
   if(base.trim()){$('#q').value=base.trim();base='';if(autoGo){autoGo=false;(f=>f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true})))($('#qform'))}}else if(autoGo){autoGo=false;if(reason!=='network')toast('No te escuché. Toca el micrófono e intenta de nuevo.')}})}).catch(()=>{});
+const ANDROID=/android/i.test(navigator.userAgent);
+const micPermHelp=()=>toast(IOS?'El micrófono está bloqueado. En el iPhone ve a Ajustes → Safari → Micrófono → Permitir, y vuelve a tocar el micrófono.':ANDROID?'El micrófono está bloqueado. Ve a Ajustes del celular → Apps → Chrome (o Finanzas by Rayito) → Permisos → Micrófono → Permitir.':'El micrófono está bloqueado. Toca el candado junto a la dirección → Micrófono → Permitir.');
+let REC=null,micBusy=false,serverSTT=true;
+const micUI=st=>{const m=$('#mic');m.classList.toggle('live',st==='live');m.classList.toggle('busy',st==='busy');if(st!=='live')m.style.setProperty('--lv',0);
+ $('#q').placeholder=st==='live'?'Te escucho… di qué gastaste o recibiste':st==='busy'?'Entendiendo lo que dijiste…':'Ej: 35 mil almuerzo con Nequi'};
+const submitQ=()=>{const f=$('#qform');f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}))};
+$('#mic').onclick=async()=>{
+ if(micBusy)return;
+ if(REC){REC.stop();return}
+ if(!serverSTT||!window.FIN_VOICE||!FIN_VOICE.supported()){nativeMic();return}
+ if(!navigator.onLine){toast('Para dictar necesitas internet. Sin conexión puedes escribirlo.');return}
+ const pre=$('#q').value?$('#q').value.trim()+' ':'';
+ try{
+  REC=FIN_VOICE.record({onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');
+  const blob=await REC.done;REC=null;micBusy=true;micUI('busy');
+  const text=await FIN_VOICE.transcribe(blob);
+  if(text){$('#q').value=(pre+text).trim();submitQ()}else toast('No te escuché bien. Toca el micrófono y vuelve a intentarlo.');
+ }catch(e){REC=null;const c=e&&e.code;
+  if(c==='denied')micPermHelp();
+  else if(c==='nomic')toast('No encontré un micrófono en este dispositivo.');
+  else if(c==='offline')toast('Para dictar necesitas internet. Sin conexión puedes escribirlo.');
+  else if(c==='no_key'){serverSTT=false;nativeMic()}
+  else if(c==='busy')toast('El dictado está ocupado. Intenta de nuevo en un momento.');
+  else toast('No pude entender el audio. Intenta de nuevo.');
+ }finally{micBusy=false;if(!REC)micUI('')}};
+
 
 // ---------- datos ----------
 renderAll();
