@@ -4,7 +4,8 @@
   'use strict';
   const SB_URL = 'https://ahcwuswzinvsqqrqhzul.supabase.co';
   const SB_KEY = 'sb_publishable_6pqScyRh-ffFY7eqCit2mw_-1A0bEBr';
-  const LS_SESS = 'fin_sess', LS_PULL = 'fin_lastpull';
+  const LS_SESS = 'fin_sess', LS_PULL = 'fin_lastpull', LS_CONS = 'fin_consent';
+  const POLICY_V = '2026-11-30', POLICY_URL = 'politica-privacidad.html';
   const DBNAME = 'mis-finanzas', STORE = 'docs';
 
   // ---------- utilidades ----------
@@ -131,6 +132,53 @@
     return r;
   }
 
+  // ---------- privacidad: autorización (Ley 1581), exportar y borrar cuenta ----------
+  let consentAt = null;
+  async function recordConsent() {
+    await api('consents', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ version: POLICY_V, user_agent: navigator.userAgent.slice(0, 200) }) });
+    consentAt = new Date().toISOString(); ls.set(LS_CONS, { v: POLICY_V, at: consentAt, uid: sess && sess.user && sess.user.id, sent: true });
+  }
+  async function ensureConsent() {
+    if (!sess || !navigator.onLine) return;
+    const loc = ls.get(LS_CONS);
+    if (loc && loc.sent && loc.v === POLICY_V && loc.uid === (sess.user && sess.user.id)) { consentAt = loc.at; return; }
+    try {
+      const r = await api('consents?select=accepted_at&version=eq.' + POLICY_V + '&order=accepted_at.desc&limit=1');
+      const rows = await r.json();
+      if (rows.length) { consentAt = rows[0].accepted_at; ls.set(LS_CONS, { v: POLICY_V, at: consentAt, uid: sess.user.id, sent: true }); return; }
+      if (loc && loc.pending === POLICY_V) { await recordConsent(); return; }
+      await consentUI();
+    } catch (e) { console.warn('consent', e); }
+  }
+  function consentUI() {
+    return new Promise((resolve) => {
+      const w = document.createElement('div'); w.id = 'consent';
+      w.innerHTML = `<style>#consent{position:fixed;inset:0;z-index:60;background:#0b161cdd;display:grid;place-items:center;padding:20px;font:16px/1.5 Overpass,system-ui,sans-serif}
+        #consent .b{width:min(440px,100%);background:#13242e;color:#eef6f8;border-radius:20px;padding:22px;display:grid;gap:12px;box-shadow:0 20px 60px #0008}
+        #consent h2{margin:0;font-size:21px}#consent p{margin:0;opacity:.85;font-size:15px}#consent a{color:#7ac6e0}
+        #consent button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#consent .p{background:#ff4fa7;color:#fff}#consent .g{background:none;color:#eef6f8;border:1px solid #ffffff44}</style>
+        <div class="b" role="dialog" aria-modal="true" aria-labelledby="cs-t"><h2 id="cs-t">Tus datos, protegidos</h2>
+        <p>Para seguir usando Finanzas by Rayito necesitamos tu autorización para tratar tus datos según la Ley 1581 de 2012 (Habeas Data). Solo se usan para mostrarte tus finanzas: no se venden, no se comparten y no hay publicidad.</p>
+        <p><a href="${POLICY_URL}" target="_blank" rel="noopener">Leer la Política de tratamiento de datos</a></p>
+        <button class="p" type="button" id="cs-ok">Acepto</button><button class="g" type="button" id="cs-no">No acepto y salir</button></div>`;
+      document.body.appendChild(w);
+      w.querySelector('#cs-ok').onclick = async () => { const b = w.querySelector('#cs-ok'); b.disabled = true; b.textContent = 'Guardando…'; try { await recordConsent(); w.remove(); resolve(); } catch (e) { b.disabled = false; b.textContent = 'No se pudo guardar. Intenta de nuevo'; } };
+      w.querySelector('#cs-no').onclick = () => window.FIN_SYNC.logout();
+    });
+  }
+  function exportData() {
+    const out = { app: 'Finanzas by Rayito', exportado: new Date().toISOString(), cuenta: sess && sess.user && sess.user.email, datos: {} };
+    for (const r of mem.values()) { if (r.deleted) continue; (out.datos[r.col] = out.datos[r.col] || {})[r.id] = r.data; }
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mis-datos-finanzas-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  async function deleteAccount() {
+    if (!navigator.onLine) throw new Error('Necesitas internet para borrar tu cuenta.');
+    await api('rpc/delete_my_account', { method: 'POST', body: '{}' });
+    sess = null; ls.del(LS_SESS); ls.del(LS_PULL); ls.del(LS_CONS); mem.clear(); await idbClear();
+  }
+
   // ---------- sincronización ----------
   let syncing = false, syncT = null, lastErr = '', lastOk = 0;
   function scheduleSync(ms) { clearTimeout(syncT); syncT = setTimeout(sync, ms || 0); }
@@ -165,7 +213,7 @@
     syncing = false; updateStatus();
     if (pendingCount() && navigator.onLine && !lastErr) scheduleSync(1500);
   }
-  addEventListener('online', () => scheduleSync(300));
+  addEventListener('online', () => { scheduleSync(300); if (!consentAt) ensureConsent(); });
   addEventListener('offline', updateStatus);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(200); });
   setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 25000);
@@ -184,7 +232,7 @@
     const a = document.getElementById('acc-email'); if (a && sess) a.textContent = sess.user && sess.user.email || '';
     const b = document.getElementById('acc-sync'); if (b) b.textContent = s.t + (lastOk ? ' · última vez ' + new Date(lastOk).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '');
   }
-  window.FIN_SYNC = { now: () => sync(), status: statusText, email: () => sess && sess.user && sess.user.email, async logout() { sess = null; ls.del(LS_SESS); ls.del(LS_PULL); mem.clear(); await idbClear(); location.reload(); } };
+  window.FIN_SYNC = { exportData, deleteAccount, policyUrl: POLICY_URL, consent: () => consentAt ? { v: POLICY_V, at: consentAt } : null, now: () => sync(), status: statusText, email: () => sess && sess.user && sess.user.email, async logout() { sess = null; ls.del(LS_SESS); ls.del(LS_PULL); ls.del(LS_CONS); mem.clear(); await idbClear(); location.reload(); } };
 
   // ---------- pantalla de inicio de sesión ----------
   function loginUI() {
@@ -195,19 +243,23 @@
         #login form{width:min(380px,100%);display:grid;gap:12px}#login h1{font-size:34px;line-height:1.05;margin:0 0 4px}#login p{margin:0;opacity:.8}
         #login input{min-height:48px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 14px;font-size:16px}
         #login button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#login .p{background:#ff4fa7;color:#fff}#login .g{background:none;color:#eef6f8;border:1px solid #ffffff44}
-        #login .m{min-height:22px;font-size:14px;color:#ffb3b3}</style>
+        #login .m{min-height:22px;font-size:14px;color:#ffb3b3}#login .ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;opacity:.9;cursor:pointer}#login .ck input{min-height:0;width:20px;height:20px;margin:2px 0 0;accent-color:#ff4fa7;flex:none}#login a{color:#7ac6e0}</style>
         <form autocomplete="on"><h1>Finanzas <small style="font-size:13px;font-weight:500;opacity:.65">by Rayito</small></h1><p>Entra con tu cuenta. Tus datos se guardan en tu celular y se sincronizan cuando hay internet.</p>
-        <input type="email" name="email" placeholder="Correo" required autocomplete="email"><input type="password" name="pw" placeholder="Contraseña (mínimo 6)" required minlength="6" autocomplete="current-password">
+        <input type="email" name="email" placeholder="Correo" required autocomplete="email"><input type="password" name="pw" placeholder="Contraseña" required minlength="6" autocomplete="current-password">
+        <label class="ck"><input type="checkbox" name="ok"> <span>Para crear cuenta: acepto la <a href="${POLICY_URL}" target="_blank" rel="noopener">Política de tratamiento de datos</a> (Ley 1581 de 2012).</span></label>
         <div class="m" id="lmsg"></div><button class="p" type="submit">Entrar</button><button class="g" type="button" id="lsign">Crear cuenta nueva</button></form>`;
       document.body.appendChild(w);
       const f = w.querySelector('form'), msg = w.querySelector('#lmsg');
       async function go(signup) {
         const email = f.email.value.trim(), pw = f.pw.value;
-        if (!email || pw.length < 6) { msg.textContent = 'Escribe tu correo y una contraseña de al menos 6 caracteres.'; return; }
+        if (!email || pw.length < 6) { msg.textContent = 'Escribe tu correo y tu contraseña.'; return; }
+        if (signup && pw.length < 8) { msg.textContent = 'Para tu seguridad, la contraseña nueva debe tener al menos 8 caracteres.'; return; }
+        if (signup && !f.ok.checked) { msg.textContent = 'Para crear la cuenta debes aceptar la Política de tratamiento de datos.'; return; }
         if (!navigator.onLine) { msg.textContent = 'Para entrar la primera vez necesitas internet.'; return; }
         msg.textContent = signup ? 'Creando tu cuenta…' : 'Entrando…';
         try {
           const j = signup ? await authReq('signup', { email, password: pw }) : await authReq('token?grant_type=password', { email, password: pw });
+          if (signup) ls.set(LS_CONS, { pending: POLICY_V });
           if (saveSess(j)) { w.remove(); resolve(); }
           else msg.textContent = 'Cuenta creada. Revisa tu correo, confirma tu cuenta y luego toca “Entrar”.';
         } catch (e) { const t = String(e.message || e); msg.textContent = /confirm/i.test(t) ? 'Primero confirma tu correo (revisa tu bandeja y spam).' : /invalid/i.test(t) ? 'Correo o contraseña incorrectos.' : /registered|exists/i.test(t) ? 'Ese correo ya tiene cuenta: toca “Entrar”.' : 'No se pudo: ' + t; }
@@ -238,6 +290,7 @@
     for (const r of await idbAll()) mem.set(r.k, r);
     if (!sess) await loginUI();
     scheduleSync(100);
+    setTimeout(ensureConsent, 600);
     return DB;
   })();
   window.claude = {

@@ -54,6 +54,7 @@ h2:first-child{margin-top:4px}
 .icon{width:44px;height:44px;border-radius:12px;border:0;background:var(--seabg);display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
 #mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px}#mic svg{width:24px;height:24px}
+.pv{display:grid;gap:8px;margin-bottom:12px}.pv p{margin:0;font-size:15px}.pv a{color:var(--acc)}.pv-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}.pv-ok{color:var(--mute)}
 .icon.live{background:var(--acc);color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.icon.live{animation:none}}
@@ -351,6 +352,29 @@ body.oculto input:focus{filter:none}
     <li><b>Preguntas:</b> “¿cuánto llevo en comida este mes?” · “¿qué deuda pago primero?”.</li>
     <li>“Mil” o “lucas” funcionan igual, y si dices “200” entiendo 200 mil. Si me falta algo (de dónde salió, en qué fue), lo guardo igual y queda en <b>Por identificar</b>.</li>
   </ul></div>
+  </div>
+  <div class="isec" id="sec-privacidad" hidden><h2>Privacidad y tratamiento de datos</h2>
+  <div class="card pv"><b>Esta app está sujeta a una política de tratamiento de datos</b>
+   <p>Finanzas by Rayito trata tus datos personales conforme a la <b>Ley Estatutaria 1581 de 2012</b> (Habeas Data) y el <b>Decreto 1377 de 2013</b>, compilado en el Decreto 1074 de 2015, de Colombia. Si usas la app desde otro país, también se respetan, en lo que aplique, las normas de protección de datos de tu país.</p>
+   <p><b>Responsable del tratamiento:</b> Sergio Camacho (Rayito) · <a href="mailto:sergiocamacho1luque@gmail.com">sergiocamacho1luque@gmail.com</a></p>
+   <p id="pv-cons" class="pv-ok"></p>
+   <a class="ghost pv-btn" href="politica-privacidad.html" target="_blank" rel="noopener">Leer la política completa</a></div>
+  <div class="card pv"><b>Qué datos guarda y para qué</b><ul class="tips">
+    <li><b>Tu cuenta:</b> correo y contraseña. La contraseña se guarda con hash (bcrypt), nunca en texto legible.</li>
+    <li><b>Lo que tú anotas:</b> movimientos, cuentas, deudas, bolsillos, gastos fijos, ingresos y categorías.</li>
+    <li><b>Para qué:</b> solo para mostrarte tus finanzas, hacer cálculos y sincronizar tus dispositivos. No se venden, no se comparten con terceros para fines comerciales y no hay publicidad ni rastreadores.</li>
+    <li><b>Voz:</b> el dictado lo procesa el servicio de voz de tu celular. La app recibe solo el texto y no guarda audio.</li>
+    <li><b>Recomendación:</b> no escribas números completos de tarjetas ni claves; basta con un nombre o los últimos 4 dígitos.</li></ul></div>
+  <div class="card pv"><b>Cómo se protegen</b><ul class="tips">
+    <li><b>Cifrado en tránsito:</b> toda comunicación viaja por HTTPS (TLS).</li>
+    <li><b>Cifrado en reposo:</b> la base de datos (Supabase, servidores en EE. UU.) se guarda cifrada en disco (AES-256).</li>
+    <li><b>Aislamiento por usuario:</b> reglas de seguridad a nivel de fila (RLS) en el servidor: cada cuenta solo puede leer y modificar sus propios registros.</li>
+    <li><b>Sesiones con vencimiento</b> y permisos mínimos en la base de datos; los visitantes sin cuenta no tienen ningún acceso.</li>
+    <li><b>En tu celular:</b> se guarda una copia para usar la app sin internet, y se borra al cerrar sesión.</li></ul></div>
+  <div class="card pv"><b>Tus derechos</b>
+   <p>Puedes conocer, actualizar, rectificar y suprimir tus datos, pedir prueba de tu autorización, revocarla y presentar quejas ante la Superintendencia de Industria y Comercio (SIC). Puedes hacerlo tú mismo aquí:</p>
+   <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button type="button" class="ghost" id="pv-exp">Descargar mis datos</button><button type="button" class="del" id="pv-del" style="margin:0">Borrar mi cuenta y mis datos</button></div>
+   <p class="hint" style="margin:0">Consultas: respuesta en máximo 10 días hábiles. Reclamos: máximo 15 días hábiles.</p></div>
   </div>
 </section>
 </main>
@@ -819,6 +843,7 @@ function renderHub(){const nc=S.cuentas.length,ntc=S.cuentas.filter(c=>c.tipo===
   ['cats','Categorías',CATS.filter(c=>c.tipo==='gasto').length+' de gasto · '+CATS.filter(c=>c.tipo==='ingreso').length+' de ingreso','#7a5cc4'],
   ['limite','Ajustes generales','Empieza: '+(INI()?dmes(INI()):'—')+(+S.cfg.tope?' · límite '+fmt(+S.cfg.tope):''),'#7d8b92'],
   ['ayuda','Anotar hablando con Claude','Ejemplos de lo que me puedes decir','#13242e'],
+  ['privacidad','Privacidad y datos','Política de tratamiento · Ley 1581 de 2012 · tus derechos','#1f6f5c'],
   ['vista','Vista previa',VP==='phone'?'Viendo como celular':VP==='tablet'?'Viendo como tableta':'Ver como celular, tableta o computador','#5b6b73']];
  $('#mi-hub').innerHTML=T.map(([k,t,s,c])=>k==='vista'?`<button type="button" class="htile" id="vp-open" style="--c:${c}"><b>${esc(t)}</b><small>${esc(s)}</small></button>`:`<a class="htile" href="#info-${k}" style="--c:${c};text-decoration:none;color:inherit"><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('');$('#vp-open').onclick=openVP}
 function renderCats(){$$('#cat-seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cs===CS)); $('#cat-list').innerHTML=CATS.filter(c=>c.tipo===CS).map(c=>`<button type="button" class="ctile" data-cat="${esc(c.id)}" style="--c:${esc(c.color)}"><b>${esc(c.nombre)}</b><small>${(c.subs||[]).length?(c.subs||[]).length+' subcategorías':'Sin subcategorías'}</small></button>`).join('');
@@ -969,9 +994,9 @@ function openVP(){F={kind:'vp'};openSheet(`<h3>Vista previa</h3><p class="hint" 
  <p class="hint" style="margin:0">Para salir, toca “Computador” en la barra de arriba.</p><div class="row"><button type="button" class="ghost" data-close>Cerrar</button></div>`);
  $$('[data-vpo]').forEach(b=>b.onclick=()=>{closeSheet();setVP(b.dataset.vpo)})}
 // ---------- router ----------
-let MI='';const SECS=['medios','fijos','recs','ing','cats','limite','ayuda'];
+let MI='';const SECS=['medios','fijos','recs','ing','cats','limite','ayuda','privacidad'];
 function route(){let v=(location.hash||'#inicio').slice(1);MI='';if(v.startsWith('info-')&&SECS.includes(v.slice(5))){MI=v.slice(5);v='ajustes'}const ok=['inicio','movs','deudas','ahorros','resumen','ajustes'].includes(v)?v:'inicio';
- document.body.dataset.v=ok;$('#mi-top').hidden=!!MI;$('#mi-back').hidden=!MI;SECS.forEach(s=>{$('#sec-'+s).hidden=MI!==s});if(ok==='ajustes'&&!MI)renderHub();
+ document.body.dataset.v=ok;$('#mi-top').hidden=!!MI;$('#mi-back').hidden=!MI;SECS.forEach(s=>{$('#sec-'+s).hidden=MI!==s});if(MI==='privacidad')renderPriv();if(ok==='ajustes'&&!MI)renderHub();
  $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+ok));$$('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));if(ok==='resumen')requestAnimationFrame(drawChart)}
 addEventListener('hashchange',()=>{route();scrollTo(0,0);$('#app').scrollTop=0});route();
 
@@ -1047,7 +1072,7 @@ async function put(col,id,data){if(!db){toast('Inicia sesión para guardar.');th
  const ref=id?db.collection(col).doc(id):db.collection(col).doc();try{await ref.set(data);return ref.id}catch(e){toast(e&&e.code==='quota_exceeded'?'La base de datos está llena.':'No se pudo guardar. Intenta de nuevo.');throw e}}
 async function del(col,id){if(!db)return;try{await db.collection(col).doc(id).delete()}catch(e){toast('No se pudo borrar.');throw e}}
 async function delMov(id){const old=S.movs.find(m=>m.id===id);closeSheet();await del('movs',id);if(old&&old.recordatorio&&old.recKey)await recMark(old.recordatorio,old.recKey,null);if(old&&old.fijo&&id.startsWith('fx-')){const f=S.fijos.find(x=>x.id===old.fijo);if(f){try{await db.collection('fijos').doc(f.id).update({omit:[...(f.omit||[]),id.slice(-7)]})}catch(_){}}}if(old){const{id:_,...d}=old;toast('Movimiento eliminado',()=>put('movs',id,d))}}
-sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;
+sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k==='priv'){const g=$('#pv-go');if(g)g.click();return}
  try{
  if(k==='mov'){const monto=digits($('#f-monto').value);if(!monto){toast('Escribe el monto.');return}
   const d={tipo:F.tipo,monto,cuenta:$('#f-acc').value,fecha:$('#f-fecha').value||today(),nota:$('#f-nota').value.trim(),creado:F.creado||Date.now()};if(F.prueba){d.prueba=true;d.expira=F.expira||Date.now()+TTL}
@@ -1231,6 +1256,21 @@ $('#d-cmp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if
 $('#d-add').onclick=()=>openDeuda(null);$('#c-ini').addEventListener('change',e=>saveCfg({inicio:e.target.value||''}));$('#cat-seg').addEventListener('click',e=>{const b=e.target.closest('[data-cs]');if(b){CS=b.dataset.cs;renderCats()}});$('#fx-add').onclick=()=>openFijo(null);$('#rc-add').onclick=()=>openRec(null);$('#fx-prev').onclick=()=>{FXY--;renderFijos()};$('#fx-next').onclick=()=>{FXY++;renderFijos()};$('#fu-add').onclick=()=>openFuente(null);$('#cat-add-g').onclick=()=>openCat(null,'gasto');$('#cat-add-i').onclick=()=>openCat(null,'ingreso');$('#b-add').onclick=()=>openBols(null);$('#a-add').innerHTML=Object.entries(AT).map(([k,l])=>`<button type="button" class="chip" data-new="${k}">+ ${l}</button>`).join('');$('#a-add').onclick=e=>{const b=e.target.closest('[data-new]');if(b)openCuenta(null,b.dataset.new)};
 for(const k of['aporte','tope']){const el=$('#c-'+k);el.addEventListener('input',()=>{const v=digits(el.value);el.value=v?'$'+fmtI(v):''});el.addEventListener('change',()=>saveCfg({[k]:digits(el.value)}))}
 async function saveCfg(p){Object.assign(S.cfg,p);renderAll();if(!db)return;try{await db.doc('config/main').set(Object.assign({},S.cfg))}catch(_){toast('No se pudo guardar el ajuste.')}}
+
+
+// ---------- privacidad ----------
+function renderPriv(){const c=window.FIN_SYNC&&FIN_SYNC.consent&&FIN_SYNC.consent();$('#pv-cons').textContent=c?'✓ Aceptaste esta política (versión '+c.v+') el '+new Date(c.at).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})+'.':'Tu autorización se registra cuando hay conexión.'}
+$('#pv-exp').onclick=()=>{try{FIN_SYNC.exportData();toast('Descargando tus datos en un archivo.')}catch(_){toast('No se pudo descargar.')}};
+$('#pv-del').onclick=()=>{F={kind:'priv'};openSheet(`<h3>Borrar mi cuenta</h3>
+ <p style="margin:0">Se borrarán <b>para siempre</b> tu cuenta y todo lo que has anotado: movimientos, cuentas, deudas, bolsillos, ingresos y ajustes. Esto no se puede deshacer.</p>
+ <p class="hint" style="margin:0">Si quieres conservar una copia, primero toca “Descargar mis datos”.</p>
+ <label>Escribe BORRAR para confirmar<input id="pv-conf" autocomplete="off" autocapitalize="characters"></label>
+ <p id="pv-msg" class="hint" style="margin:0;color:#d64545"></p>
+ <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button type="button" class="del" id="pv-go" style="margin:0">Borrar todo</button></div>`);
+ $('#pv-go').onclick=async()=>{if($('#pv-conf').value.trim().toUpperCase()!=='BORRAR'){$('#pv-msg').textContent='Escribe BORRAR para confirmar.';return}
+  const b=$('#pv-go');b.disabled=true;b.textContent='Borrando…';
+  try{await FIN_SYNC.deleteAccount();$('#pv-msg').style.color='';$('#pv-msg').textContent='Tu cuenta y tus datos fueron borrados.';setTimeout(()=>location.reload(),1500)}
+  catch(e){b.disabled=false;b.textContent='Borrar todo';$('#pv-msg').textContent=String(e&&e.message||e).includes('internet')?'Necesitas internet para borrar tu cuenta.':'No se pudo borrar. Intenta de nuevo.'}}};
 
 // ---------- dictado ----------
 let base='',autoGo=false;$('#mic').hidden=false;
