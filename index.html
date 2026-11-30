@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Finanzas">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
@@ -29,12 +29,13 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-top:64px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
+button,a,label,input,select{touch-action:manipulation}
 #app{container-type:inline-size;padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 .brand{margin:0 0 6px;font-weight:800;font-size:17px;letter-spacing:.2px;line-height:1.2}.brand span{font-weight:500;font-size:11px;opacity:.7;margin-left:2px}
 header{background:var(--head);color:#eef6f8;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
 header .mes{font-size:14px;opacity:.75;margin:0;padding-inline-end:230px}
@@ -149,6 +150,7 @@ details>summary::-webkit-details-marker{display:none}details>summary{list-style:
 .ctile b{font-size:15px;line-height:1.2}.ctile small{color:var(--mute);font-size:12px}
 .flab{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600}
 .cpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+@media (max-width:359px){.cpick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:520px){.cpick{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .cp{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px;line-height:1.15;padding:6px 8px;display:flex;align-items:center;gap:6px;text-align:start}
 .cp i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}
@@ -1007,7 +1009,9 @@ function placeSheet(){const tall=innerHeight>(screen.height||900)*1.15&&!documen
  if(tall&&lastY!==null){sheet.style.alignItems='flex-start';sheet.style.paddingTop=Math.max(12,Math.min(lastY-160,innerHeight-sform.offsetHeight-12))+'px';sform.style.maxHeight=Math.min(screen.height||800,900)*0.85+'px'}
  else{sheet.style.alignItems='';sheet.style.paddingTop='';sform.style.maxHeight=''}}
 function openSheet(html){sform.innerHTML=html;sheet.hidden=false;sform.scrollTop=0;placeSheet();setTimeout(()=>{const f=sform.querySelector('[autofocus]');if(f)f.focus()},50)}
-function closeSheet(){sheet.hidden=true}
+function closeSheet(){sheet.hidden=true;sheet.style.height='';sheet.style.top=''}
+if(window.visualViewport){const vv=visualViewport,fit=()=>{if(sheet.hidden||document.documentElement.classList.contains('vp'))return;const kb=innerHeight-vv.height>120;sheet.style.height=kb?vv.height+'px':'';sheet.style.top=kb?vv.offsetTop+'px':'';sheet.style.bottom=kb?'auto':''};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+sform.addEventListener('focusin',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)});
 sheet.addEventListener('click',e=>{if(e.target.closest('[data-close]')){closeSheet();return}const d=e.target.closest('[data-rdel]');if(d){const row=d.closest('[data-fh],[data-py]'),box=row&&row.parentNode,html=row.outerHTML,next=row.nextSibling;row.remove();
  toast('Fila eliminada. Toca Guardar para confirmar.',()=>{const t=document.createElement('div');t.innerHTML=html;box.insertBefore(t.firstChild,next&&next.parentNode===box?next:null)})}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
@@ -1274,7 +1278,8 @@ $('#pv-del').onclick=()=>{F={kind:'priv'};openSheet(`<h3>Borrar mi cuenta</h3>
 
 // ---------- dictado ----------
 let base='',autoGo=false;$('#mic').hidden=false;
-const micHelp=()=>{const q=$('#q');q.focus();toast('Toca el micrófono 🎤 de tu teclado y dicta, por ejemplo: «gasté 20 mil en taxi con Nequi»')};
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const micHelp=()=>{const q=$('#q');q.focus();toast(IOS?'En iPhone: toca el micrófono 🎤 del teclado (abajo, a la derecha) y dicta, por ejemplo: «gasté 20 mil en taxi con Nequi». Luego toca Anotar.':'Toca el micrófono 🎤 de tu teclado y dicta, por ejemplo: «gasté 20 mil en taxi con Nequi». Luego toca Anotar.')};
 $('#mic').onclick=()=>{if(!dict){micHelp();return}const st=$('#mic').classList.contains('live');if(st){dict.stop().catch(()=>{});return}
  base=$('#q').value?$('#q').value+' ':'';autoGo=true;$('#q').placeholder='Te escucho… di qué gastaste o recibiste';
  dict.start().catch(e=>{autoGo=false;$('#q').placeholder='Ej: 35 mil almuerzo con Nequi';if(e&&e.code==='not_granted'){toast('Dale permiso de micrófono a la app: toca el candado o los ajustes de la app → Permisos → Micrófono → Permitir. Mientras tanto puedes usar el micrófono del teclado.')}else micHelp()})};
@@ -1282,9 +1287,9 @@ claude.use('dictation').then(d=>{if(!d)return;dict=d;
  d.onPartial(({text})=>{$('#q').value=base+text});d.onFinal(({text})=>{base+=text+' ';$('#q').value=base});
  d.onState(({state,reason})=>{const live=state==='listening';$('#mic').classList.toggle('live',live);if(live)return;
   $('#q').placeholder='Ej: 35 mil almuerzo con Nequi';
-  if(reason==='not-allowed'||reason==='service-not-allowed'){autoGo=false;return}
+  if(reason==='not-allowed'||reason==='service-not-allowed'){autoGo=false;base='';micHelp();return}
   if(reason==='network'){toast('El dictado necesita internet. Sin conexión usa el micrófono de tu teclado.');autoGo=false}
-  if(base.trim()){$('#q').value=base.trim();base='';if(autoGo){autoGo=false;$('#qform').requestSubmit()}}else if(autoGo){autoGo=false;if(reason!=='network')toast('No te escuché. Toca el micrófono e intenta de nuevo.')}})}).catch(()=>{});
+  if(base.trim()){$('#q').value=base.trim();base='';if(autoGo){autoGo=false;(f=>f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true})))($('#qform'))}}else if(autoGo){autoGo=false;if(reason!=='network')toast('No te escuché. Toca el micrófono e intenta de nuevo.')}})}).catch(()=>{});
 
 // ---------- datos ----------
 renderAll();

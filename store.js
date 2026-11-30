@@ -153,7 +153,7 @@
   function consentUI() {
     return new Promise((resolve) => {
       const w = document.createElement('div'); w.id = 'consent';
-      w.innerHTML = `<style>#consent{position:fixed;inset:0;z-index:60;background:#0b161cdd;display:grid;place-items:center;padding:20px;font:16px/1.5 Overpass,system-ui,sans-serif}
+      w.innerHTML = `<style>#consent{position:fixed;inset:0;z-index:60;background:#0b161cdd;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));overflow-y:auto;font:16px/1.5 Overpass,system-ui,sans-serif}
         #consent .b{width:min(440px,100%);background:#13242e;color:#eef6f8;border-radius:20px;padding:22px;display:grid;gap:12px;box-shadow:0 20px 60px #0008}
         #consent h2{margin:0;font-size:21px}#consent p{margin:0;opacity:.85;font-size:15px}#consent a{color:#7ac6e0}
         #consent button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#consent .p{background:#ff4fa7;color:#fff}#consent .g{background:none;color:#eef6f8;border:1px solid #ffffff44}</style>
@@ -169,8 +169,10 @@
   function exportData() {
     const out = { app: 'Finanzas by Rayito', exportado: new Date().toISOString(), cuenta: sess && sess.user && sess.user.email, datos: {} };
     for (const r of mem.values()) { if (r.deleted) continue; (out.datos[r.col] = out.datos[r.col] || {})[r.id] = r.data; }
+    const name = 'mis-datos-finanzas-' + new Date().toISOString().slice(0, 10) + '.json';
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mis-datos-finanzas-' + new Date().toISOString().slice(0, 10) + '.json';
+    try { const file = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [file] }) && /iphone|ipad|ipod|android/i.test(navigator.userAgent)) { navigator.share({ files: [file], title: 'Mis datos · Finanzas by Rayito' }).catch(() => {}); return; } } catch (_) {}
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   async function deleteAccount() {
@@ -239,7 +241,7 @@
     return new Promise((resolve) => {
       const w = document.createElement('div');
       w.id = 'login';
-      w.innerHTML = `<style>#login{position:fixed;inset:0;z-index:50;background:#13242e;color:#eef6f8;display:grid;place-items:center;padding:20px;font:16px/1.5 Overpass,system-ui,sans-serif}
+      w.innerHTML = `<style>#login{position:fixed;inset:0;z-index:50;background:#13242e;color:#eef6f8;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));overflow-y:auto;-webkit-overflow-scrolling:touch;font:16px/1.5 Overpass,system-ui,sans-serif}
         #login form{width:min(380px,100%);display:grid;gap:12px}#login h1{font-size:34px;line-height:1.05;margin:0 0 4px}#login p{margin:0;opacity:.8}
         #login input{min-height:48px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 14px;font-size:16px}
         #login button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#login .p{background:#ff4fa7;color:#fff}#login .g{background:none;color:#eef6f8;border:1px solid #ffffff44}
