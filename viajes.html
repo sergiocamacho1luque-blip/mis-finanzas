@@ -131,7 +131,7 @@ function parseFrase(txt){const s=String(txt||'');const re=/(\d[\d.,]*)\s*(millon
  titulo=titulo?titulo[0].toUpperCase()+titulo.slice(1):'';return{monto,titulo,cat:catOf(s)}}
 
 // ---------- datos ----------
-let db=null,T=[],X=[],TID=null,LIM=25;
+let db=null,T=[],X=[],C=[],TID=null,LIM=25;
 const gastosDe=id=>X.filter(x=>x.viaje===id);
 const gastado=id=>gastosDe(id).reduce((a,x)=>a+(+x.monto||0),0);
 async function put(col,id,data){if(!db){toast('Inicia sesión para guardar.');throw 0}await db.collection(col).doc(id).set(data)}
@@ -146,6 +146,19 @@ function estado(t){const s=gastado(t.id),P=+t.presupuesto||0,pct=P?s/P:0,r={s,P,
 const tone=p=>p>1?'over':p>=.8?'warn':'ok';
 function fechas(t){if(!t.inicio)return 'Sin fechas';const f=d=>new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'});return t.fin?f(t.inicio)+' – '+f(t.fin):f(t.inicio)}
 
+// ---------- conexión con Finanzas personales ----------
+const SUBMAP={alojamiento:'aloj',transporte:'vuelos',actividades:'tours'};
+const movId=gid=>'vj-'+gid;
+const enCOP=(t,m)=>(!t.moneda||t.moneda==='COP')?Math.round(m):Math.round(m*(+t.tasa||0));
+async function syncMov(t,g){if(!db||!t.enlazar)return;const ref=db.collection('movs').doc(movId(g.id));let prev=null;try{const sn=await ref.get();prev=sn.exists?sn.data():null}catch(_){}
+ const otra=t.moneda&&t.moneda!=='COP';
+ const d={tipo:'gasto',monto:enCOP(t,+g.monto),cat:'viajes',sub:SUBMAP[g.cat]||'',cuenta:g.cuenta||(prev&&prev.cuenta)||'',fecha:g.fecha,
+  nota:(t.emoji||'✈️')+' '+t.nombre+' · '+(g.titulo||catInfo(g.cat)[1])+(otra?' ('+fmtC(g.monto,t.moneda)+')':''),creado:prev&&prev.creado||g.creado||Date.now(),viaje:t.id,viajeGasto:g.id};
+ if(prev){for(const k of ['desdeBolsillo','recordatorio','recKey'])if(prev[k]!==undefined)d[k]=prev[k]}
+ await ref.set(d)}
+async function unsyncMov(gid){if(!db)return;try{const ref=db.collection('movs').doc(movId(gid));const sn=await ref.get();if(sn.exists)await ref.delete()}catch(_){}}
+const cuentaNom=id=>{const c=C.find(x=>x.id===id);return c?c.nombre:''};
+
 // ---------- navegación ----------
 function route(){const h=new URLSearchParams(location.hash.slice(1));TID=h.get('v');if(TID&&!T.some(t=>t.id===TID))TID=null;render()}
 addEventListener('hashchange',()=>{LIM=25;route();scrollTo(0,0)});
@@ -155,7 +168,7 @@ $('#fab').onclick=()=>TID?openGasto():openViaje();
 // ---------- pintar ----------
 function render(){const t=TID&&T.find(x=>x.id===TID);$('#v-list').hidden=!!t;$('#v-trip').hidden=!t;$('#back').textContent=t?'‹ Viajes':'‹ Menú';$('#fab-t').textContent=t?'Gasto':'Nuevo viaje';
  if(!t){$('#h-t').textContent='Presupuesto de viaje';$('#h-s').textContent='Define cuánto vas a gastar en un viaje y lleva la cuenta mientras viajas.';$('#h-x').innerHTML='';renderList();return}
- const e=estado(t),c=t.moneda;$('#h-t').textContent=(t.emoji||'✈️')+' '+t.nombre;$('#h-s').textContent=fechas(t)+(e.total?' · '+e.total+(e.total===1?' día':' días'):'');
+ const e=estado(t),c=t.moneda;$('#h-t').textContent=(t.emoji||'✈️')+' '+t.nombre;$('#h-s').textContent=fechas(t)+(e.total?' · '+e.total+(e.total===1?' día':' días'):'')+(t.enlazar?' · 🔗 conectado con tus Finanzas personales':'');
  let k='';if(e.fase==='antes')k=`<div><small>Faltan para el viaje</small><b>${e.faltan} ${e.faltan===1?'día':'días'}</b></div><div><small>Presupuesto por día</small><b>${fmtC(e.porDia,c)}</b></div>`;
  else if(e.fase==='durante')k=`<div><small>Vas en el día</small><b>${e.dia} de ${e.total}</b></div><div><small>Puedes gastar por día</small><b>${fmtC(e.porDia,c)}</b></div>`;
  else if(e.fase==='despues')k=`<div><small>Promedio por día</small><b>${fmtC(e.prom,c)}</b></div><div><small>Resultado</small><b>${e.queda>=0?'Sobraron '+fmtC(e.queda,c):'Te pasaste'}</b></div>`;
@@ -188,7 +201,7 @@ function dayLabel(d){const h=hoy();if(d===h)return 'Hoy';return new Date(d+'T12:
 function renderGastos(t){const el=$('#t-list'),xs=gastosDe(t.id).sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado));
  if(!xs.length){el.innerHTML='<div class="card empty"><div class="big">🧾</div><p style="margin:8px 0 0" class="mut">Aún no hay gastos. Usa el micrófono o toca <b>+ Gasto</b>.</p></div>';return}
  let h='',cur='';for(const x of xs.slice(0,LIM)){if(x.fecha!==cur){cur=x.fecha;h+=`<p class="day">${esc(dayLabel(x.fecha))}</p>`}const ci=catInfo(x.cat);
-  h+=`<button type="button" class="ex" data-x="${x.id}"><span class="ic">${ci[2]}</span><span class="tx"><b>${esc(x.titulo||ci[1])}</b><small>${esc(ci[1])}</small></span><span class="am">${fmtC(x.monto,t.moneda)}</span></button>`}
+  h+=`<button type="button" class="ex" data-x="${x.id}"><span class="ic">${ci[2]}</span><span class="tx"><b>${esc(x.titulo||ci[1])}</b><small>${esc(ci[1])}${t.enlazar?' · 🔗 '+(x.cuenta?esc(cuentaNom(x.cuenta)||'en tus finanzas'):'falta la cuenta'):''}</small></span><span class="am">${fmtC(x.monto,t.moneda)}</span></button>`}
  if(xs.length>LIM)h+=`<button type="button" class="btn ghost more" id="more">Ver ${Math.min(25,xs.length-LIM)} más</button>`;
  el.innerHTML=h;$$('.ex',el).forEach(b=>b.onclick=()=>openGasto(X.find(x=>x.id===b.dataset.x)));const mo=$('#more');if(mo)mo.onclick=()=>{LIM+=25;renderGastos(t)}}
 
@@ -214,6 +227,12 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
   <p class="help" style="margin-top:-6px">Con las fechas te digo cuánto puedes gastar por día.</p>
   <label class="switch"><input type="checkbox" id="v-c" ${porCat?'checked':''}> Dividir el presupuesto por categorías</label>
   <div id="v-cats"></div>
+  <div class="card" style="display:grid;gap:10px;background:var(--seabg);border-color:transparent">
+   <b>🔗 Conectar con mis Finanzas personales</b>
+   <p class="help" style="margin:0;color:var(--ink)">Si lo autorizas, cada gasto que anotes en este viaje también aparece en tus Finanzas personales (categoría Viajes), para que no tengas que anotarlo dos veces. Allá eliges de qué cuenta salió, si no lo eliges aquí. Puedes desactivarlo cuando quieras.</p>
+   <label class="switch" style="align-items:flex-start"><input type="checkbox" id="v-l" ${t&&t.enlazar?'checked':''} style="margin-top:2px"> <span>Autorizo que los gastos de este viaje se registren también en mis Finanzas personales</span></label>
+   <label class="f" id="v-tw" hidden><span id="v-tl">¿A cuánto está la moneda en pesos?</span><input class="t" id="v-t" inputmode="decimal" placeholder="Ej: 4.000" value="${t&&t.tasa?(+t.tasa).toLocaleString('es-CO'):''}"><span class="help">Tus Finanzas personales están en pesos colombianos; con esto convierto cada gasto.</span></label>
+  </div>
   <p class="stat bad" id="v-err" hidden></p>
   <div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${isNew?'Crear viaje':'Guardar'}</button></div>`,save);
  $$('[data-em]').forEach(b=>b.onclick=()=>{emoji=b.dataset.em;$$('[data-em]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
@@ -223,12 +242,20 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
   $$('[data-c]',box).forEach(i=>i.oninput=()=>{pc[i.dataset.c]=parseMonto(i.value);csum()});csum()};
  const csum=()=>{const el=$('#v-cs');if(!el)return;const P=parseMonto($('#v-p').value),s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0),d=P-s;
   el.className='stat '+(d>=0?'ok':'bad');el.textContent=!P?'Asignado: '+fmtC(s,mon()):d>0?'Asignado '+fmtC(s,mon())+' · sin asignar '+fmtC(d,mon()):d===0?'Todo el presupuesto está asignado ✓':'Te pasaste del total por '+fmtC(-d,mon())};
- $('#v-p').oninput=ph;$('#v-m').onchange=ph;$('#v-c').onchange=()=>{porCat=$('#v-c').checked;drawCats()};ph();drawCats();
+ const tw=()=>{const on=$('#v-l').checked&&mon()!=='COP';$('#v-tw').hidden=!on;$('#v-tl').textContent='¿A cuánto está 1 '+mon()+' en pesos colombianos?'};
+ $('#v-p').oninput=ph;$('#v-m').onchange=()=>{ph();tw()};$('#v-l').onchange=tw;$('#v-c').onchange=()=>{porCat=$('#v-c').checked;drawCats()};ph();drawCats();tw();
  async function save(){const err=$('#v-err'),fail=m=>{err.textContent=m;err.hidden=false};const nombre=$('#v-n').value.trim(),P=parseMonto($('#v-p').value),i=$('#v-i').value,f=$('#v-f').value;
   if(!nombre)return fail('Ponle un nombre al viaje.');if(!P)return fail('Escribe el presupuesto total.');if(i&&f&&f<i)return fail('La fecha final no puede ser antes de la inicial.');
   const cats={};if(porCat){const s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0);if(s>P)return fail('Las categorías suman más que el presupuesto total.');for(const[k]of CATS)if(+pc[k]>0)cats[k]=+pc[k]}
-  const id=t?t.id:rid(),doc={nombre,emoji,presupuesto:P,moneda:mon(),inicio:i||null,fin:f||(i||null),cats,creado:t?t.creado:Date.now()};
-  try{await put('viajes',id,doc)}catch(_){return}closeSheet();if(isNew){location.hash='v='+id;toast('¡Viaje creado! Anota tus gastos hablando o escribiendo.',4000)}else toast('Viaje actualizado.')}}
+  const enlazar=$('#v-l').checked,tasa=parseMonto($('#v-t').value);if(enlazar&&mon()!=='COP'&&!tasa)return fail('Escribe a cuánto está 1 '+mon()+' en pesos para pasar los gastos a tus Finanzas personales.');
+  const id=t?t.id:rid(),doc={nombre,emoji,presupuesto:P,moneda:mon(),inicio:i||null,fin:f||(i||null),cats,creado:t?t.creado:Date.now(),enlazar,tasa:mon()==='COP'?null:(tasa||null),enlazarAutorizado:enlazar?(t&&t.enlazarAutorizado||Date.now()):null};
+  try{await put('viajes',id,doc)}catch(_){return}closeSheet();
+  const nuevoEnlace=enlazar&&!(t&&t.enlazar),pend=t?gastosDe(t.id):[],tv=Object.assign({id},doc);
+  if(enlazar&&t&&t.enlazar&&(t.tasa!==doc.tasa||t.nombre!==nombre||t.emoji!==emoji))for(const g of pend)syncMov(tv,g).catch(()=>{});
+  if(isNew){location.hash='v='+id;toast(enlazar?'¡Viaje creado y conectado! Cada gasto irá también a tus Finanzas personales.':'¡Viaje creado! Anota tus gastos hablando o escribiendo.',4500)}
+  else if(nuevoEnlace&&pend.length){openSheet(`<h3>¿Pasar los gastos que ya anotaste?</h3><p style="margin:0">Este viaje ya tiene ${pend.length} ${pend.length===1?'gasto':'gastos'}. ¿Los paso también a tus Finanzas personales? Los nuevos se pasarán solos.</p><div class="row end"><button type="button" class="btn ghost" data-close>Solo los nuevos</button><button class="btn">Sí, pasarlos</button></div>`,async()=>{closeSheet();for(const g of pend)await syncMov(tv,g);toast('Listo: '+pend.length+' gastos pasaron a tus Finanzas personales.')})}
+  else if(t&&t.enlazar&&!enlazar)toast('Desconectado. Los gastos que ya pasaron se quedan en tus Finanzas personales.',4500);
+  else toast('Viaje actualizado.')}}
 
 function openGasto(x,pre){const t=T.find(v=>v.id===TID);const G=x?{titulo:x.titulo,monto:+x.monto,cat:x.cat,fecha:x.fecha}:{titulo:pre&&pre.titulo||'',monto:pre&&pre.monto||0,cat:pre&&pre.cat||'otros',fecha:t.inicio&&hoy()<t.inicio?t.inicio:t.fin&&hoy()>t.fin?t.fin:hoy()};
  openSheet(`<h3>${x?'Editar gasto':pre?'¿Lo anoto así?':'Nuevo gasto'}</h3>
@@ -236,18 +263,25 @@ function openGasto(x,pre){const t=T.find(v=>v.id===TID);const G=x?{titulo:x.titu
   <label class="f">¿Cuánto? (${esc(t.moneda)})<input class="t" id="g-a" inputmode="decimal" placeholder="Ej: 45.000" value="${G.monto?G.monto.toLocaleString('es-CO'):''}"><span class="help" id="g-ah"></span></label>
   <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">Categoría</span><div class="ctiles">${CATS.map(([k,n,ic])=>`<button type="button" data-k="${k}" aria-pressed="${k===G.cat}"><span>${ic}</span>${n}</button>`).join('')}</div></div>
   <label class="f">Fecha<input class="t" type="date" id="g-d" value="${G.fecha}"></label>
+  ${t.enlazar?`<label class="f">¿De dónde salió? <span style="font-weight:400">(va a tus Finanzas personales)</span><select class="t" id="g-c"><option value="">Lo elijo después en Finanzas personales</option>${C.map(c=>`<option value="${esc(c.id)}" ${x&&x.cuenta===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
   <div class="row" style="flex-wrap:wrap">${x?'<button type="button" class="btn danger" id="g-del">Borrar</button>':''}<span style="flex:1"></span><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar</button></div>`,save);
  const ah=()=>{const v=parseMonto($('#g-a').value);$('#g-ah').textContent=v?'= '+fmtC(v,t.moneda):''};$('#g-a').oninput=ah;ah();
  $('#g-t').addEventListener('input',()=>{if(!x&&!pickedCat){const k=catOf($('#g-t').value);G.cat=k;$$('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}});
  let pickedCat=!!x;$$('[data-k]').forEach(b=>b.onclick=()=>{pickedCat=true;G.cat=b.dataset.k;$$('[data-k]').forEach(z=>z.setAttribute('aria-pressed',z===b))});
- const d=$('#g-del');if(d)d.onclick=()=>confirmSheet('Borrar gasto','¿Borrar «'+(x.titulo||'Gasto')+'» de '+fmtC(x.monto,t.moneda)+'?','Borrar',async()=>{await del('viajegastos',x.id);toast('Gasto borrado.')});
+ const d=$('#g-del');if(d)d.onclick=()=>confirmSheet('Borrar gasto','¿Borrar «'+(x.titulo||'Gasto')+'» de '+fmtC(x.monto,t.moneda)+'?'+(t.enlazar?' También se borra de tus Finanzas personales.':''),'Borrar',async()=>{await del('viajegastos',x.id);if(t.enlazar)await unsyncMov(x.id);toast('Gasto borrado.')});
  async function save(){const titulo=$('#g-t').value.trim(),monto=parseMonto($('#g-a').value),fecha=$('#g-d').value||hoy();if(!monto){toast('Escribe cuánto fue.');return}
   const before=estado(t).pct;const id=x?x.id:rid();
-  try{await put('viajegastos',id,{viaje:t.id,titulo:titulo||catInfo(G.cat)[1],monto,cat:G.cat,fecha,creado:x?x.creado:Date.now()})}catch(_){return}
-  closeSheet();setTimeout(()=>{const e=estado(t);if(before<1&&e.pct>=1)toast('⚠️ Llegaste al 100% del presupuesto del viaje.',4500);else if(before<.8&&e.pct>=.8)toast('Ojo: ya usaste el '+Math.round(e.pct*100)+'% del presupuesto.',4500);else toast(x?'Gasto actualizado.':'Anotado. Te quedan '+fmtC(e.queda,t.moneda)+'.')},150)}}
+  const cuenta=t.enlazar&&$('#g-c')?$('#g-c').value:(x&&x.cuenta||'');
+  const g={viaje:t.id,titulo:titulo||catInfo(G.cat)[1],monto,cat:G.cat,fecha,creado:x?x.creado:Date.now(),cuenta};
+  try{await put('viajegastos',id,g)}catch(_){return}
+  if(t.enlazar)syncMov(t,Object.assign({id},g)).catch(()=>toast('No se pudo pasar a tus Finanzas personales. Intenta editarlo de nuevo.'));
+  closeSheet();setTimeout(()=>{const e=estado(t);const ln=t.enlazar?(cuenta?' · también en tus Finanzas personales':' · en tus Finanzas personales falta elegir la cuenta'):'';
+   if(before<1&&e.pct>=1)toast('⚠️ Llegaste al 100% del presupuesto del viaje.'+ln,5000);else if(before<.8&&e.pct>=.8)toast('Ojo: ya usaste el '+Math.round(e.pct*100)+'% del presupuesto.'+ln,5000);else toast((x?'Gasto actualizado.':'Anotado. Te quedan '+fmtC(e.queda,t.moneda)+'.')+ln,4500)},150)}}
 
 $('#t-edit').onclick=()=>openViaje(T.find(v=>v.id===TID));
-$('#t-del').onclick=()=>{const t=T.find(v=>v.id===TID);confirmSheet('Borrar «'+t.nombre+'»','Se borrarán el viaje y sus '+gastosDe(t.id).length+' gastos. No se puede deshacer.','Borrar viaje',async()=>{for(const x of gastosDe(t.id))await del('viajegastos',x.id);await del('viajes',t.id);location.hash='';toast('Viaje borrado.')})};
+$('#t-del').onclick=()=>{const t=T.find(v=>v.id===TID),n=gastosDe(t.id).length;
+ openSheet(`<h3>Borrar «${esc(t.nombre)}»</h3><p style="margin:0">Se borrarán el viaje y sus ${n} gastos. No se puede deshacer.</p>${t.enlazar?'<label class="switch" style="align-items:flex-start"><input type="checkbox" id="d-m" style="margin-top:2px"> <span>Borrar también estos gastos de mis Finanzas personales</span></label><p class="help" style="margin:0">Si no lo marcas, se quedan allá como gastos de viaje.</p>':''}<div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn danger">Borrar viaje</button></div>`,async()=>{
+  const alsoMovs=!!($('#d-m')&&$('#d-m').checked);closeSheet();for(const x of gastosDe(t.id)){await del('viajegastos',x.id);if(alsoMovs)await unsyncMov(x.id)}await del('viajes',t.id);location.hash='';toast('Viaje borrado.')})};
 $('#t-share').onclick=async()=>{const t=T.find(v=>v.id===TID),e=estado(t),c=t.moneda;
  const cs=CATS.map(([k,n,ic])=>[ic+' '+n,gastosDe(t.id).filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
  const txt=`${t.emoji||'✈️'} ${t.nombre} (${fechas(t)})\nPresupuesto: ${fmtC(e.P,c)}\nGastado: ${fmtC(e.s,c)} (${Math.round(e.pct*100)}%)\n${e.queda>=0?'Quedan':'Pasado por'}: ${fmtC(Math.abs(e.queda),c)}\n\n${cs.map(r=>'• '+r[0]+': '+fmtC(r[1],c)).join('\n')}\n\nHecho con Finanzas by Rayito`;
@@ -268,7 +302,8 @@ $('#mic').onclick=async()=>{if(busy)return;if(REC){REC.stop();return}
 // ---------- arranque ----------
 claude.use('db').then(d=>{db=d;if(!d)return;
  d.collection('viajes').onSnapshot(s=>{T=s.docs.map(x=>Object.assign({id:x.id},x.data()));route()});
- d.collection('viajegastos').onSnapshot(s=>{X=s.docs.map(x=>Object.assign({id:x.id},x.data()));render()})});
+ d.collection('viajegastos').onSnapshot(s=>{X=s.docs.map(x=>Object.assign({id:x.id},x.data()));render()});
+ d.collection('cuentas').onSnapshot(s=>{C=s.docs.map(x=>Object.assign({id:x.id},x.data())).filter(c=>c.nombre&&!c.archivada).sort((a,b)=>String(a.nombre).localeCompare(b.nombre))})});
 </script>
 </body>
 </html>
