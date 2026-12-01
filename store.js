@@ -228,13 +228,16 @@
         } else setTimeout(stopNow, 8000);
         await ended;
         stream.getTracks().forEach((t) => t.stop()); if (ac) ac.close().catch(() => {});
-        return new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] });
+        const out = new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] });
+        out.spoke = ac ? spoke : true; // sin voz detectada no se envía (evita textos inventados)
+        return out;
       })();
       return { done, stop: () => { if (forceStop) forceStop(); else stopped = true; } };
     },
     async transcribe(blob) {
       if (!navigator.onLine) throw voiceErr('offline');
       if (!sess) throw voiceErr('nosess');
+      if (blob && blob.spoke === false) return '';
       const fd = new FormData(); fd.append('audio', blob, blob.type.includes('mp4') || blob.type.includes('aac') ? 'voz.m4a' : 'voz.webm');
       const call = async () => fetch(SB_URL + '/functions/v1/transcribir', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (await token()) }, body: fd });
       let r; try { r = await call(); if (r.status === 401) { await refresh(); r = await call(); } } catch (_) { throw voiceErr('offline'); }
