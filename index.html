@@ -423,6 +423,7 @@ body.oculto input:focus{filter:none}
 
 <div id="upd" hidden role="status"><span>Hay una versión nueva de la app</span><button type="button" id="upd-go">Actualizar</button></div>
 </div>
+<script src="numeros.js"></script>
 <script src="store.js"></script>
 <script>
 {
@@ -1230,7 +1231,7 @@ function openCuenta(c,preset){const t0=c?(c.tipo||'otro'):(preset||'debito');con
   toast(dl?'Tarjeta y su deuda eliminadas':'Medio de pago eliminado',async()=>{await put('cuentas',c.id,x);if(dl){const{id:__,...y}=dl;await put('deudas',dl.id,y)}})}}
 
 // ---------- entender lo que escribes ----------
-function parseQ(raw0){let prueba=false;const raw=String(raw0).replace(/\(?\s*(?:est[oa]\s+es\s+)?(?:una?\s+)?(?:versi[oó]n\s+de\s+)?(?:de\s+)?(?:prueba|test)\b\s*\)?\s*[:,.\-]?\s*/i,()=>{prueba=true;return ' '}).trim();const r=parseQ2(raw);r.prueba=prueba;return r}
+function parseQ(raw0){if(window.FIN_NUM)raw0=FIN_NUM.wordsToNumbers(raw0);let prueba=false;const raw=String(raw0).replace(/\(?\s*(?:est[oa]\s+es\s+)?(?:una?\s+)?(?:versi[oó]n\s+de\s+)?(?:de\s+)?(?:prueba|test)\b\s*\)?\s*[:,.\-]?\s*/i,()=>{prueba=true;return ' '}).trim();const r=parseQ2(raw);r.prueba=prueba;return r}
 const STOPW=new Set(['de','del','la','el','los','las','mi','mis','un','una','y','en','por','para','con','plan']);
 function nameScore(nombre,kw,t){let best=0;const n=norm(nombre).trim();if(n.length>=3&&t.includes(n))best=n.length+100;
  for(const k of String(kw||'').split(',').map(s=>norm(s.trim())).filter(s=>s.length>=3))if(t.includes(k))best=Math.max(best,k.length+50);

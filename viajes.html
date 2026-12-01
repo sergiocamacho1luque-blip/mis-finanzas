@@ -103,6 +103,7 @@
 <div class="sheet" id="sheet" hidden><form class="panel" id="sform" novalidate></form></div>
 <div id="toast" hidden role="status"></div>
 
+<script src="numeros.js"></script>
 <script src="store.js"></script>
 <script>
 'use strict';
@@ -124,10 +125,15 @@ function parseMonto(v){if(typeof v==='number')return v;let s=String(v||'').toLow
  if(mult>1){num=num.replace(',','.');if((num.match(/\./g)||[]).length>1)num=num.replace(/\./g,'')}
  else if(/^\d{1,3}([.,]\d{3})+$/.test(num))num=num.replace(/[.,]/g,'');else num=num.replace(',','.');
  const n=parseFloat(num);return isFinite(n)?Math.round(n*mult*100)/100:0}
-function parseFrase(txt){const s=String(txt||'');const re=/(\d[\d.,]*)\s*(millones|mill[oó]n|mil|lucas?|luca|k\b|m\b)?/gi;let best=null,m;
- while((m=re.exec(s))){const v=parseMonto(m[1]+' '+(m[2]||''));const sc=(m[2]?1e12:0)+v;if(!best||sc>best.sc)best={sc,v,txt:m[0]}}
+function parseFrase(txt){const s=window.FIN_NUM?FIN_NUM.wordsToNumbers(String(txt||'')):String(txt||'');
+ const re=/(\d[\d.,]*)\s*(millones|mill[oó]n|mil|lucas?|luca|k\b|m\b)?/gi;let best=null,m;
+ while((m=re.exec(s))){const v=parseMonto(m[1].replace(/[.,]$/,'')+' '+(m[2]||''));const sc=(m[2]?1e12:0)+v;if(!best||sc>best.sc)best={sc,v,txt:m[0]}}
  const monto=best?best.v:0;let titulo=best?s.replace(best.txt,' '):s;
- titulo=titulo.replace(/^\s*(me\s+)?(gast[eé]|pagu[eé]|compr[eé]|fueron|fue)\s+((en|de)\s+)?/i,'').replace(/\b(pesos|de plata)\b/gi,' ').replace(/\s+(en|de|por)\s*$/i,'').replace(/\s+/g,' ').trim();
+ titulo=titulo.replace(/\b(pesos|d[oó]lares|euros|usd|lucas?|de plata)\b/gi,' ')
+  .replace(/^\s*(me\s+)?(gast[eé]|pagu[eé]|compr[eé]|fueron|fue|son|eran|anota|anotar)\s+/i,'')
+  .replace(/^\s*(en|de|por)\s+((el|la|los|las|un|una)\s+)?/i,'')
+  .replace(/\s+(en|de|por|y)\s*([,.;:!?¡¿]*)\s*$/i,'$2')
+  .replace(/\s+([,.;:!?])/g,'$1').replace(/^[\s,.;:!?¡¿-]+|[\s,.;:!?¡¿-]+$/g,'').replace(/\s+/g,' ').trim();
  titulo=titulo?titulo[0].toUpperCase()+titulo.slice(1):'';return{monto,titulo,cat:catOf(s)}}
 
 // ---------- datos ----------
