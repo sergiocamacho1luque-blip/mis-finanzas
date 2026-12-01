@@ -191,48 +191,85 @@
   window.FIN_VOICE = {
     supported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder),
     // Graba hasta que la persona deja de hablar (o toca otra vez). Devuelve { done: Promise<Blob>, stop() }
+    // Graba la voz. Toque: se detiene sola al terminar de hablar. opts.manual (mantener presionado): hasta soltar.
+    // Aísla la voz: procesamiento del propio celular (supresión de ruido, cancelación de eco, aislamiento de voz si existe)
+    // + filtro de banda de voz, realce de claridad, compresor y una compuerta que baja el ruido entre palabras.
     record(opts = {}) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      const ac = AC ? new AC() : null;             // creado dentro del toque (requisito de iPhone)
+      let ac = null; try { ac = AC ? new AC() : null; } catch (_) {}
       if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
-      let mr = null, stream = null, raf = 0, stopped = false, forceStop = null;
+      let mr = null, stream = null, iv = 0, stopped = false, forceStop = null, manualStop = false;
       const done = (async () => {
-        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-        catch (e) { if (ac) ac.close().catch(() => {}); throw voiceErr(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'nomic'); }
+        const base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 } };
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ voiceIsolation: true }, base) }); }
+        catch (e) {
+          if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) { if (ac) ac.close().catch(() => {}); throw voiceErr('denied'); }
+          try { stream = await navigator.mediaDevices.getUserMedia({ audio: base }); }
+          catch (e2) { if (ac) ac.close().catch(() => {}); throw voiceErr(e2 && (e2.name === 'NotAllowedError' || e2.name === 'SecurityError') ? 'denied' : 'nomic'); }
+        }
+        let recStream = stream, an = null, gate = null;
+        if (ac) {
+          try {
+            if (ac.state !== 'running') await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 300))]);
+            if (ac.state === 'running') {
+              const src = ac.createMediaStreamSource(stream);
+              const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110; hp.Q.value = 0.7;   // quita ruido grave: carros, viento, motor
+              const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200; lp.Q.value = 0.7;   // quita siseo agudo
+              an = ac.createAnalyser(); an.fftSize = 1024; src.connect(hp); hp.connect(lp); lp.connect(an);
+              if (ac.createMediaStreamDestination) {
+                const pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2500; pk.Q.value = 0.8; pk.gain.value = 3; // claridad de la voz
+                const comp = ac.createDynamicsCompressor(); comp.threshold.value = -28; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.18;
+                gate = ac.createGain(); gate.gain.value = 1;
+                const dest = ac.createMediaStreamDestination();
+                lp.connect(pk); pk.connect(comp); comp.connect(gate); gate.connect(dest);
+                recStream = dest.stream;
+              }
+            }
+          } catch (_) { recStream = stream; gate = null; }
+        }
         const mime = pickMime(); const chunks = [];
-        mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        try { mr = mime ? new MediaRecorder(recStream, { mimeType: mime }) : new MediaRecorder(recStream); }
+        catch (_) { recStream = stream; gate = null; mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
         mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
         const ended = new Promise((res) => { mr.onstop = res; });
         mr.start(250);
-        // detector de silencio: termina 1,3 s después de que dejas de hablar
-        const t0 = performance.now(); let spoke = false, lastVoice = t0, floor = 0.008;
-        const stopNow = () => { if (stopped) return; stopped = true; cancelAnimationFrame(raf); try { mr.state !== 'inactive' && mr.stop(); } catch (_) {} };
+        const t0 = performance.now(), MAX = opts.manual ? 60000 : 25000; let spoke = false, lastVoice = t0, floor = null, peak = 0;
+        const stopNow = (byUser) => { if (byUser) manualStop = true; if (forceStop === null) return; forceStop = null; clearInterval(iv); try { mr.state !== 'inactive' && mr.stop(); } catch (_) {} };
         forceStop = stopNow;
-        if (ac) {
-          try {
-            const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
-            const buf = new Float32Array(an.fftSize);
-            const tick = () => {
-              if (stopped) return;
-              an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-              const rms = Math.sqrt(sum / buf.length), now = performance.now();
-              if (now - t0 < 400) floor = Math.max(floor, rms * 1.6);
-              const loud = rms > Math.max(0.015, floor * 1.8);
-              if (loud) { spoke = true; lastVoice = now; }
-              opts.onLevel && opts.onLevel(Math.min(1, rms / 0.12));
-              if ((spoke && now - lastVoice > 1300) || (!spoke && now - t0 > 7000) || now - t0 > 25000) return stopNow();
-              raf = requestAnimationFrame(tick);
-            };
-            raf = requestAnimationFrame(tick);
-          } catch (_) { setTimeout(stopNow, 8000); }
-        } else setTimeout(stopNow, 8000);
+        if (stopped) stopNow(true); // tocaron "detener" antes de que arrancara el micrófono
+        if (an) {
+          const buf = new Float32Array(an.fftSize);
+          iv = setInterval(() => {
+            if (forceStop === null) return;
+            an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+            const rms = Math.sqrt(sum / buf.length), now = performance.now();
+            if (floor === null) floor = rms;
+            const loud = rms > Math.max(0.01, floor * 1.7 + 0.002);             // la voz cercana sobresale del ruido de fondo
+            floor = loud ? floor * 0.998 + rms * 0.002 : floor * 0.92 + rms * 0.08; // el nivel de ruido se ajusta solo
+            if (loud) { spoke = true; lastVoice = now; } if (rms > peak) peak = rms;
+            if (gate) { const open = now - lastVoice < 380; gate.gain.setTargetAtTime(open ? 1 : 0.2, ac.currentTime, open ? 0.008 : 0.12); }
+            opts.onLevel && opts.onLevel(Math.min(1, rms / 0.12));
+            if (!opts.manual && ((spoke && now - lastVoice > 1300) || (!spoke && now - t0 > 8000))) return stopNow(false);
+            if (now - t0 > MAX) stopNow(false);
+          }, 50);
+        } else setTimeout(() => stopNow(false), opts.manual ? 60000 : 9000);
         await ended;
         stream.getTracks().forEach((t) => t.stop()); if (ac) ac.close().catch(() => {});
         const out = new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] });
-        out.spoke = ac ? spoke : true; // sin voz detectada no se envía (evita textos inventados)
+        out.spoke = !an || spoke || manualStop || peak > 0.04; // sin voz detectada no se envía (evita textos inventados)
         return out;
       })();
-      return { done, stop: () => { if (forceStop) forceStop(); else stopped = true; } };
+      return { done, manual: !!opts.manual, stop: () => { if (forceStop) forceStop(true); else { stopped = true; manualStop = true; } } };
+    },
+    // Toque = graba y se detiene sola; mantener presionado = graba hasta soltar (para lugares con mucho ruido).
+    bindButton(btn, start) {
+      let t = 0, held = false, down = false;
+      btn.style.webkitTouchCallout = 'none'; btn.style.userSelect = 'none'; btn.style.webkitUserSelect = 'none'; btn.style.touchAction = 'none';
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      btn.addEventListener('pointerdown', (e) => { if (e.button > 0) return; down = true; held = false; clearTimeout(t); t = setTimeout(() => { if (down) { held = true; start(true); } }, 380); });
+      const up = () => { if (!down) return; down = false; clearTimeout(t); if (held) start('release'); };
+      btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('pointerleave', up);
+      btn.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); return; } start(false); }, true);
     },
     async transcribe(blob) {
       if (!navigator.onLine) throw voiceErr('offline');

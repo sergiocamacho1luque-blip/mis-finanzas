@@ -270,7 +270,7 @@ body.oculto input:focus{filter:none}
       <button class="pri">Anotar</button></div>
   </form>
   <div class="chips" id="ex"></div>
-  <p class="hint">Toca el micrófono 🎤 y di, por ejemplo: «gasté 20 mil en taxi con Nequi». También puedes escribirlo. Te muestro lo que entendí y confirmas antes de guardar.</p>
+  <p class="hint">Toca el micrófono 🎤 y di, por ejemplo: «gasté 20 mil en taxi con Nequi». Si hay mucho ruido, <b>mantenlo presionado</b> mientras hablas, con el celular cerca de la boca. También puedes escribirlo. Te muestro lo que entendí y confirmas antes de guardar.</p>
   <div id="i-cuadre"></div>
   <div id="i-prueba"></div>
   <div id="i-pend"></div>
@@ -1322,16 +1322,17 @@ const ANDROID=/android/i.test(navigator.userAgent);
 const micPermHelp=()=>toast(IOS?'El micrófono está bloqueado. En el iPhone ve a Ajustes → Safari → Micrófono → Permitir, y vuelve a tocar el micrófono.':ANDROID?'El micrófono está bloqueado. Ve a Ajustes del celular → Apps → Chrome (o Finanzas by Rayito) → Permisos → Micrófono → Permitir.':'El micrófono está bloqueado. Toca el candado junto a la dirección → Micrófono → Permitir.');
 let REC=null,micBusy=false,serverSTT=true;
 const micUI=st=>{const m=$('#mic');m.classList.toggle('live',st==='live');m.classList.toggle('busy',st==='busy');if(st!=='live')m.style.setProperty('--lv',0);
- $('#q').placeholder=st==='live'?'Te escucho… di qué gastaste o recibiste':st==='busy'?'Entendiendo lo que dijiste…':'Ej: 35 mil almuerzo con Nequi'};
+ $('#q').placeholder=st==='live'?(REC&&REC.manual?'Te escucho… suelta el botón al terminar':'Te escucho… di qué gastaste o recibiste'):st==='busy'?'Entendiendo lo que dijiste…':'Ej: 35 mil almuerzo con Nequi'};
 const submitQ=()=>{const f=$('#qform');f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}))};
-$('#mic').onclick=async()=>{
+async function micGo(mode){
+ if(mode==='release'){if(REC&&REC.manual)REC.stop();return}
  if(micBusy)return;
  if(REC){REC.stop();return}
- if(!serverSTT||!window.FIN_VOICE||!FIN_VOICE.supported()){nativeMic();return}
+ if(!serverSTT||!window.FIN_VOICE||!FIN_VOICE.supported()){if(mode!==true||!dict||!$('#mic').classList.contains('live'))nativeMic();return}
  if(!navigator.onLine){toast('Para dictar necesitas internet. Sin conexión puedes escribirlo.');return}
  const pre=$('#q').value?$('#q').value.trim()+' ':'';
  try{
-  REC=FIN_VOICE.record({onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');
+  REC=FIN_VOICE.record({manual:mode===true,onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
   const blob=await REC.done;REC=null;micBusy=true;micUI('busy');
   const text=await FIN_VOICE.transcribe(blob);
   if(text){$('#q').value=(pre+text).trim();submitQ()}else toast('No te escuché bien. Toca el micrófono y vuelve a intentarlo.');
@@ -1342,7 +1343,8 @@ $('#mic').onclick=async()=>{
   else if(c==='no_key'){serverSTT=false;nativeMic()}
   else if(c==='busy')toast('El dictado está ocupado. Intenta de nuevo en un momento.');
   else toast('No pude entender el audio. Intenta de nuevo.');
- }finally{micBusy=false;if(!REC)micUI('')}};
+ }finally{micBusy=false;if(!REC)micUI('')}}
+if(window.FIN_VOICE&&FIN_VOICE.bindButton)FIN_VOICE.bindButton($('#mic'),micGo);else $('#mic').onclick=()=>micGo(false);
 
 
 // ---------- datos ----------
