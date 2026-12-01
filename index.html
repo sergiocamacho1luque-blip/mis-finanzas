@@ -56,6 +56,10 @@ h2:first-child{margin-top:4px}
 .icon svg{width:22px;height:22px}
 #mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px;--lv:0;transition:box-shadow .08s}#mic.live{box-shadow:0 0 0 calc(4px + var(--lv)*14px) #c4106f44;box-shadow:0 0 0 calc(4px + var(--lv)*14px) color-mix(in srgb,var(--acc) 30%,transparent)}#mic.busy{opacity:.6;animation:micb 1s ease-in-out infinite}@keyframes micb{50%{opacity:1}}#mic svg{width:24px;height:24px}
 .pv{display:grid;gap:8px;margin-bottom:12px}.pv p{margin:0;font-size:15px}.pv a{color:var(--acc)}.pv-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}.pv-ok{color:var(--mute)}
+#upd{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;top:calc(10px + env(safe-area-inset-top));z-index:40;background:#13242e;color:#fff;border-radius:14px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px #0005;font-size:14px;line-height:1.3;border:1px solid #ffffff22}
+#upd span{flex:1 1 auto;min-width:0}
+#upd-go{flex:none;white-space:nowrap;border:0;border-radius:10px;background:#ff4fa7;color:#fff;font-weight:800;min-height:40px;padding:0 14px;font-size:15px}
+#upd[hidden]{display:none}
 .icon.live{background:var(--acc);color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.icon.live{animation:none}}
@@ -394,7 +398,7 @@ body.oculto input:focus{filter:none}
 <div class="sheet" id="sheet" hidden><div class="scrim" data-close></div><form class="panel" id="sform" autocomplete="off"></form></div>
 <div id="toast" role="status"></div>
 
-<div id="upd" hidden style="position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:40;background:#13242e;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px #0005;font-size:14px"><span>Hay una versión nueva de la app</span><button type="button" id="upd-go" style="border:0;border-radius:9px;background:#ff4fa7;color:#fff;font-weight:800;min-height:36px;padding:0 12px">Actualizar</button></div>
+<div id="upd" hidden role="status"><span>Hay una versión nueva de la app</span><button type="button" id="upd-go">Actualizar</button></div>
 </div>
 <script src="store.js"></script>
 <script>
