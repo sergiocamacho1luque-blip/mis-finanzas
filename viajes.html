@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Presupuesto de viaje · Finanzas by Rayito</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#13242e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<style>
+.tcard{display:grid;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 10px;color:var(--ink)}
+.tcard .hd{display:flex;align-items:center;gap:12px}
+.gem{flex:none;width:48px;height:48px;border-radius:14px;background:var(--soft);display:grid;place-items:center;font-size:26px}
+.tcard .tx{flex:1;min-width:0;display:grid}
+.tcard .tx b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard .tx small{color:var(--mute);font-size:13px}
+.tcard .ft{display:flex;justify-content:space-between;font-size:14px;gap:10px}
+.bar.big{height:14px}
+.bar i.warn{background:var(--warn)}.bar i.over{background:var(--red)}.bar i.ok{background:var(--ok)}
+.gauge{margin-top:14px;display:grid;gap:8px}
+.gauge .nums{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gauge .nums b{font-size:clamp(26px,8vw,34px);line-height:1}
+.gauge .bar{background:#ffffff26}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpis div{background:#ffffff14;border-radius:14px;padding:10px 12px}
+.kpis small{display:block;opacity:.75;font-size:12px}.kpis b{font-size:17px}
+.qbox{display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:8px}
+.qbox input{flex:1;min-width:0;border:0;background:var(--bg);border-radius:12px;min-height:48px;padding:0 12px;font-size:16px;outline:none}
+#mic{flex:none;width:48px;height:48px;border-radius:14px;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;--lv:0;transition:box-shadow .08s}
+#mic svg{width:24px;height:24px}
+#mic.live{box-shadow:0 0 0 calc(4px + var(--lv)*14px) #c4106f44}
+#mic.busy{opacity:.6;animation:mb 1s ease-in-out infinite}@keyframes mb{50%{opacity:1}}
+.qbox .btn{min-height:48px;padding:0 14px}
+.crow{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
+.crow:last-child{border-bottom:0}
+.crow .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.crow .hd b{font-size:15px}
+.day{font-size:13px;color:var(--mute);font-weight:700;margin:16px 0 6px;text-transform:capitalize}
+.ex{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:0 0 8px;color:var(--ink)}
+.ex .ic{flex:none;width:42px;height:42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:21px}
+.ex .tx{flex:1;min-width:0;display:grid}
+.ex .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex .tx small{color:var(--mute);font-size:13px}
+.ex .am{flex:none;font-weight:800}
+.ctiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:359px){.ctiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ctiles button{border:1px solid var(--line);background:var(--bg);border-radius:14px;min-height:64px;display:grid;place-items:center;gap:2px;font-size:13px;font-weight:600;padding:6px 4px;line-height:1.15}
+.ctiles button span{font-size:22px}
+.ctiles button[aria-pressed=true]{border:2px solid var(--acc);background:var(--soft)}
+.emojis{display:flex;flex-wrap:wrap;gap:6px}
+.emojis button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:22px}
+.emojis button[aria-pressed=true]{border:2px solid var(--acc);background:var(--soft)}
+.prow{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}
+.prow:last-child{border-bottom:0}
+.prow .n{flex:1;min-width:0;font-weight:600}
+.inp{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 10px;min-height:44px;width:150px;flex:none}
+.inp input{border:0;background:none;width:100%;min-width:0;font-size:16px;text-align:right;outline:none}
+.inp i{font-style:normal;color:var(--mute)}
+.stat{font-size:14px;font-weight:700;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.stat.ok{background:var(--okbg);color:var(--ok)}.stat.bad{background:var(--redbg);color:var(--red)}
+.alert{border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px}
+.alert.warn{background:var(--warnbg);color:var(--warn)}.alert.over{background:var(--redbg);color:var(--red)}.alert.good{background:var(--okbg);color:var(--ok)}
+.switch{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+.switch input{width:22px;height:22px;accent-color:var(--acc);margin:0}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="topbar">
+    <a class="back" id="back" href="index.html#apps">‹ Menú</a>
+    <p class="brand" style="margin-left:auto">Finanzas <span>by Rayito</span></p>
+  </div>
+  <h1 id="h-t">Presupuesto de viaje</h1>
+  <p class="sub" id="h-s">Define cuánto vas a gastar en un viaje y lleva la cuenta mientras viajas.</p>
+  <div id="h-x"></div>
+</div></header>
+
+<main class="wrap">
+  <section id="v-list"><div id="tlist" style="margin-top:18px"></div></section>
+  <section id="v-trip" hidden>
+    <form id="qform" autocomplete="off" style="margin-top:18px">
+      <div class="qbox"><input id="q" placeholder="Ej: taxi al aeropuerto 35 mil" aria-label="Anota un gasto del viaje">
+        <button type="button" id="mic" aria-label="Hablar para anotar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="btn">Anotar</button></div>
+      <p class="help" style="margin-top:6px">Toca el micrófono 🎤 y di qué gastaste, o escríbelo. Antes de guardar confirmas.</p>
+    </form>
+    <div id="t-alerts"></div>
+    <h2>¿En qué se va la plata?</h2><div class="card" id="t-cats"></div>
+    <h2>Gastos del viaje</h2><div id="t-list"></div>
+    <h2>Opciones del viaje</h2><div class="card row" style="flex-wrap:wrap"><button type="button" class="btn ghost" id="t-edit">Editar viaje</button><button type="button" class="btn ghost" id="t-share">Compartir resumen</button><button type="button" class="btn danger" id="t-del">Borrar viaje</button></div>
+  </section>
+</main>
+
+<button type="button" class="fab" id="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="fab-t">Nuevo viaje</span></button>
+<div class="sheet" id="sheet" hidden><form class="panel" id="sform" novalidate></form></div>
+<div id="toast" hidden role="status"></div>
+
+<script src="store.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hoy=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let tt=0;function toast(m,ms=3400){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)}
+const MONEDAS=[['COP','Peso colombiano'],['USD','Dólar'],['EUR','Euro'],['MXN','Peso mexicano'],['PEN','Sol peruano'],['BRL','Real'],['ARS','Peso argentino'],['CLP','Peso chileno'],['GBP','Libra']];
+const fmtC=(n,c)=>{if(!c||c==='COP')return (n<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-CO');try{return new Intl.NumberFormat('es-CO',{style:'currency',currency:c||'COP',maximumFractionDigits:['COP','CLP','ARS'].includes(c||'COP')?0:2,minimumFractionDigits:0}).format(Math.round((n||0)*100)/100)}catch(_){return '$'+Math.round(n||0).toLocaleString('es-CO')}};
+const CATS=[['alojamiento','Alojamiento','🏨'],['transporte','Transporte','✈️'],['comida','Comida y bebida','🍽️'],['actividades','Actividades','🎟️'],['compras','Compras','🛍️'],['otros','Otros','🧾']];
+const CK={alojamiento:/hotel|hostal|airbnb|alojam|caba[nñ]a|noche|hospedaje|glamping|camping/,transporte:/taxi|uber|didi|cabify|bus|vuelo|avi[oó]n|tiquete|tren|metro|gasolin|peaje|ferry|lancha|carro|moto|transporte|aeropuerto|parqueadero|bici/,comida:/almuerz|comida|cena|desayun|restaur|caf[eé]|tinto|mercado|super|snack|helado|cerve|trago|bar\b|agua|jugo|pizza|hambur|arepa|empanada|fruta/,actividades:/tour|entrada|museo|parque|buceo|snorkel|excursi|gu[ií]a|boleta|actividad|clase|spa|playa|kayak|caminata/,compras:/compr|regalo|souvenir|ropa|recuerdo|artesan|tienda|zapato|gafas/};
+const catOf=t=>{t=String(t||'').toLowerCase();for(const k in CK)if(CK[k].test(t))return k;return 'otros'};
+const catInfo=k=>CATS.find(c=>c[0]===k)||CATS[5];
+const EMOJIS=['✈️','🏖️','🏔️','🌎','🗽','🏕️','🚗','🛳️','🎒','🌴','🏝️','🗺️'];
+function parseMonto(v){if(typeof v==='number')return v;let s=String(v||'').toLowerCase().trim();if(!s)return 0;let mult=1;
+ if(/mill[oó]n|millones|\bm\b/.test(s))mult=1e6;else if(/\bmil\b|\bk\b|lucas?|luca/.test(s))mult=1e3;
+ let num=s.replace(/[^\d.,]/g,'');if(!num)return 0;
+ if(mult>1){num=num.replace(',','.');if((num.match(/\./g)||[]).length>1)num=num.replace(/\./g,'')}
+ else if(/^\d{1,3}([.,]\d{3})+$/.test(num))num=num.replace(/[.,]/g,'');else num=num.replace(',','.');
+ const n=parseFloat(num);return isFinite(n)?Math.round(n*mult*100)/100:0}
+function parseFrase(txt){const s=String(txt||'');const re=/(\d[\d.,]*)\s*(millones|mill[oó]n|mil|lucas?|luca|k\b|m\b)?/gi;let best=null,m;
+ while((m=re.exec(s))){const v=parseMonto(m[1]+' '+(m[2]||''));const sc=(m[2]?1e12:0)+v;if(!best||sc>best.sc)best={sc,v,txt:m[0]}}
+ const monto=best?best.v:0;let titulo=best?s.replace(best.txt,' '):s;
+ titulo=titulo.replace(/^\s*(me\s+)?(gast[eé]|pagu[eé]|compr[eé]|fueron|fue)\s+((en|de)\s+)?/i,'').replace(/\b(pesos|de plata)\b/gi,' ').replace(/\s+(en|de|por)\s*$/i,'').replace(/\s+/g,' ').trim();
+ titulo=titulo?titulo[0].toUpperCase()+titulo.slice(1):'';return{monto,titulo,cat:catOf(s)}}
+
+// ---------- datos ----------
+let db=null,T=[],X=[],TID=null,LIM=25;
+const gastosDe=id=>X.filter(x=>x.viaje===id);
+const gastado=id=>gastosDe(id).reduce((a,x)=>a+(+x.monto||0),0);
+async function put(col,id,data){if(!db){toast('Inicia sesión para guardar.');throw 0}await db.collection(col).doc(id).set(data)}
+async function del(col,id){if(db)await db.collection(col).doc(id).delete()}
+function dias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
+function estado(t){const s=gastado(t.id),P=+t.presupuesto||0,pct=P?s/P:0,r={s,P,pct,queda:P-s};
+ if(t.inicio&&t.fin){const total=dias(t.inicio,t.fin)+1,h=hoy();r.total=total;
+  if(h<t.inicio){r.fase='antes';r.faltan=dias(h,t.inicio);r.porDia=P/total}
+  else if(h>t.fin){r.fase='despues';r.prom=s/total}
+  else{r.fase='durante';r.dia=dias(t.inicio,h)+1;const restan=total-r.dia+1;r.porDia=Math.max(0,r.queda)/restan;r.ideal=P*(r.dia-1)/total+P/total;r.ritmo=s-r.ideal}}
+ return r}
+const tone=p=>p>1?'over':p>=.8?'warn':'ok';
+function fechas(t){if(!t.inicio)return 'Sin fechas';const f=d=>new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'});return t.fin?f(t.inicio)+' – '+f(t.fin):f(t.inicio)}
+
+// ---------- navegación ----------
+function route(){const h=new URLSearchParams(location.hash.slice(1));TID=h.get('v');if(TID&&!T.some(t=>t.id===TID))TID=null;render()}
+addEventListener('hashchange',()=>{LIM=25;route();scrollTo(0,0)});
+$('#back').onclick=e=>{if(TID){e.preventDefault();location.hash=''}};
+$('#fab').onclick=()=>TID?openGasto():openViaje();
+
+// ---------- pintar ----------
+function render(){const t=TID&&T.find(x=>x.id===TID);$('#v-list').hidden=!!t;$('#v-trip').hidden=!t;$('#back').textContent=t?'‹ Viajes':'‹ Menú';$('#fab-t').textContent=t?'Gasto':'Nuevo viaje';
+ if(!t){$('#h-t').textContent='Presupuesto de viaje';$('#h-s').textContent='Define cuánto vas a gastar en un viaje y lleva la cuenta mientras viajas.';$('#h-x').innerHTML='';renderList();return}
+ const e=estado(t),c=t.moneda;$('#h-t').textContent=(t.emoji||'✈️')+' '+t.nombre;$('#h-s').textContent=fechas(t)+(e.total?' · '+e.total+(e.total===1?' día':' días'):'');
+ let k='';if(e.fase==='antes')k=`<div><small>Faltan para el viaje</small><b>${e.faltan} ${e.faltan===1?'día':'días'}</b></div><div><small>Presupuesto por día</small><b>${fmtC(e.porDia,c)}</b></div>`;
+ else if(e.fase==='durante')k=`<div><small>Vas en el día</small><b>${e.dia} de ${e.total}</b></div><div><small>Puedes gastar por día</small><b>${fmtC(e.porDia,c)}</b></div>`;
+ else if(e.fase==='despues')k=`<div><small>Promedio por día</small><b>${fmtC(e.prom,c)}</b></div><div><small>Resultado</small><b>${e.queda>=0?'Sobraron '+fmtC(e.queda,c):'Te pasaste'}</b></div>`;
+ $('#h-x').innerHTML=`<div class="gauge"><div class="nums"><b>${fmtC(e.s,c)}</b><span>de ${fmtC(e.P,c)}</span></div><div class="bar big"><i class="${tone(e.pct)}" style="width:${Math.min(100,e.pct*100).toFixed(1)}%"></i></div>
+  <div class="nums" style="font-size:15px"><span>${Math.round(e.pct*100)}% usado</span><strong class="${e.queda<0?'neg':''}" style="color:${e.queda<0?'#ff8a8a':'#9fe3bf'}">${e.queda>=0?'Te quedan '+fmtC(e.queda,c):'Te pasaste '+fmtC(-e.queda,c)}</strong></div></div>${k?`<div class="kpis">${k}</div>`:''}`;
+ renderAlerts(t,e);renderCats(t);renderGastos(t)}
+function renderList(){const L=$('#tlist');
+ if(!T.length){L.innerHTML=`<div class="card empty"><div class="big">🧳</div><h2 style="margin:10px 0 4px">Viaja sin sustos con la plata</h2><p class="mut" style="margin:0">Pon un presupuesto y la app te dice cuánto te queda y cuánto puedes gastar por día.</p>
+  <ol class="steps"><li><b class="n">1</b><span>Crea el viaje con tu presupuesto total (y, si quieres, por categorías: hotel, transporte, comida…).</span></li><li><b class="n">2</b><span>Anota cada gasto hablando o escribiendo: «taxi 25 mil».</span></li><li><b class="n">3</b><span>Mira en todo momento cuánto te queda y si vas por encima del ritmo.</span></li></ol>
+  <button type="button" class="btn block" style="margin-top:16px" id="t-new">Crear mi primer viaje</button></div>`;$('#t-new').onclick=()=>openViaje();return}
+ const order=[...T].sort((a,b)=>{const fa=estado(a).fase,fb=estado(b).fase,w={durante:0,antes:1,undefined:2,despues:3};return (w[fa]-w[fb])||String(b.inicio||b.creado).localeCompare(String(a.inicio||a.creado))});
+ L.innerHTML='<h2 style="margin-top:0">Tus viajes</h2>'+order.map(t=>{const e=estado(t);
+  return `<button type="button" class="tcard" data-v="${t.id}"><span class="hd"><span class="gem">${esc(t.emoji||'✈️')}</span><span class="tx"><b>${esc(t.nombre)}</b><small>${esc(fechas(t))}${e.fase==='durante'?' · ¡En curso!':e.fase==='antes'?' · en '+e.faltan+' días':''}</small></span></span>
+   <span class="bar"><i class="${tone(e.pct)}" style="width:${Math.min(100,e.pct*100).toFixed(1)}%"></i></span>
+   <span class="ft"><span>${fmtC(e.s,t.moneda)} de ${fmtC(e.P,t.moneda)}</span><b class="${e.queda<0?'neg':'pos'}">${e.queda>=0?'Quedan '+fmtC(e.queda,t.moneda):'Pasado '+fmtC(-e.queda,t.moneda)}</b></span></button>`}).join('');
+ $$('.tcard',L).forEach(b=>b.onclick=()=>location.hash='v='+b.dataset.v)}
+function renderAlerts(t,e){const A=[],c=t.moneda;
+ if(e.pct>1)A.push(['over',`Te pasaste del presupuesto por ${fmtC(-e.queda,c)}.`]);
+ else if(e.pct>=.8)A.push(['warn',`Ya usaste el ${Math.round(e.pct*100)}% del presupuesto. Te quedan ${fmtC(e.queda,c)}.`]);
+ if(e.fase==='durante'&&e.ritmo>0&&e.pct<=1)A.push(['warn',`Vas ${fmtC(e.ritmo,c)} por encima del ritmo ideal. Para cuadrar, gasta máximo ${fmtC(e.porDia,c)} por día.`]);
+ else if(e.fase==='durante'&&e.s>0&&e.ritmo<=0)A.push(['good',`¡Vas bien! Estás ${fmtC(-e.ritmo,c)} por debajo del ritmo.`]);
+ const pc=t.cats||{};for(const[k,n,ic]of CATS){const p=+pc[k]||0;if(!p)continue;const s=gastosDe(t.id).filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0);if(s>p)A.push(['over',`${ic} ${n}: te pasaste ${fmtC(s-p,c)} de lo planeado.`])}
+ $('#t-alerts').innerHTML=A.map(([k,m])=>`<div class="alert ${k}">${esc(m)}</div>`).join('')}
+function renderCats(t){const pc=t.cats||{},xs=gastosDe(t.id),tot=xs.reduce((a,x)=>a+(+x.monto||0),0)||1,c=t.moneda;
+ const rows=CATS.map(([k,n,ic])=>{const s=xs.filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0),p=+pc[k]||0;return{k,n,ic,s,p}}).filter(r=>r.s||r.p);
+ if(!rows.length){$('#t-cats').innerHTML='<p class="mut" style="margin:0">Cuando anotes gastos verás aquí en qué se va la plata.</p>';return}
+ $('#t-cats').innerHTML=rows.sort((a,b)=>b.s-a.s).map(r=>{const w=r.p?Math.min(100,r.s/r.p*100):r.s/tot*100;
+  return `<div class="crow"><div class="hd"><b>${r.ic} ${esc(r.n)}</b><span>${fmtC(r.s,c)}${r.p?` <span class="mut">de ${fmtC(r.p,c)}</span>`:''}</span></div><div class="bar"><i class="${r.p?tone(r.s/r.p):''}" style="width:${w.toFixed(1)}%"></i></div>${r.p?`<small class="${r.s>r.p?'neg':'mut'}">${r.s>r.p?'Pasado por '+fmtC(r.s-r.p,c):'Quedan '+fmtC(r.p-r.s,c)}</small>`:`<small class="mut">${Math.round(r.s/tot*100)}% de lo gastado</small>`}</div>`}).join('')}
+function dayLabel(d){const h=hoy();if(d===h)return 'Hoy';return new Date(d+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})}
+function renderGastos(t){const el=$('#t-list'),xs=gastosDe(t.id).sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado));
+ if(!xs.length){el.innerHTML='<div class="card empty"><div class="big">🧾</div><p style="margin:8px 0 0" class="mut">Aún no hay gastos. Usa el micrófono o toca <b>+ Gasto</b>.</p></div>';return}
+ let h='',cur='';for(const x of xs.slice(0,LIM)){if(x.fecha!==cur){cur=x.fecha;h+=`<p class="day">${esc(dayLabel(x.fecha))}</p>`}const ci=catInfo(x.cat);
+  h+=`<button type="button" class="ex" data-x="${x.id}"><span class="ic">${ci[2]}</span><span class="tx"><b>${esc(x.titulo||ci[1])}</b><small>${esc(ci[1])}</small></span><span class="am">${fmtC(x.monto,t.moneda)}</span></button>`}
+ if(xs.length>LIM)h+=`<button type="button" class="btn ghost more" id="more">Ver ${Math.min(25,xs.length-LIM)} más</button>`;
+ el.innerHTML=h;$$('.ex',el).forEach(b=>b.onclick=()=>openGasto(X.find(x=>x.id===b.dataset.x)));const mo=$('#more');if(mo)mo.onclick=()=>{LIM+=25;renderGastos(t)}}
+
+// ---------- hojas ----------
+const sheet=$('#sheet'),sform=$('#sform');
+function openSheet(html,onSubmit){sform.innerHTML='<button type="button" class="x" data-close aria-label="Cerrar">×</button>'+html;sheet.hidden=false;sform.onsubmit=e=>{e.preventDefault();onSubmit&&onSubmit()};sform.scrollTop=0;
+ const f=sform.querySelector('[autofocus]');if(f&&matchMedia('(hover:hover)').matches)setTimeout(()=>f.focus(),50)}
+function closeSheet(){sheet.hidden=true;sform.innerHTML='';sheet.style.height='';sheet.style.top=''}
+sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('[data-close]'))closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+if(window.visualViewport){const vv=visualViewport,fit=()=>{if(sheet.hidden)return;const kb=innerHeight-vv.height>120;sheet.style.height=kb?vv.height+'px':'';sheet.style.top=kb?vv.offsetTop+'px':''};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+sform.addEventListener('focusin',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)});
+function confirmSheet(title,text,btn,fn){openSheet(`<h3>${esc(title)}</h3><p style="margin:0">${esc(text)}</p><div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn danger">${esc(btn)}</button></div>`,()=>{closeSheet();fn()})}
+
+function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(t&&t.cats||{})};let porCat=!!Object.values(pc).some(v=>+v>0);
+ openSheet(`<h3>${isNew?'Nuevo viaje':'Editar viaje'}</h3>
+  <label class="f">¿A dónde vas?<input class="t" id="v-n" maxlength="80" placeholder="Ej: Cartagena con la familia" value="${esc(t?t.nombre:'')}" autofocus></label>
+  <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">Ícono</span><div class="emojis">${EMOJIS.map(e=>`<button type="button" data-em="${e}" aria-pressed="${e===emoji}">${e}</button>`).join('')}</div></div>
+  <div class="row" style="align-items:end"><label class="f" style="flex:1">Presupuesto total<input class="t" id="v-p" inputmode="decimal" placeholder="Ej: 3 millones" value="${t&&t.presupuesto?(+t.presupuesto).toLocaleString('es-CO'):''}"></label>
+   <label class="f" style="width:112px">Moneda<select class="t" id="v-m">${MONEDAS.map(([k,n])=>`<option value="${k}" ${(t?t.moneda:'COP')===k?'selected':''}>${k}</option>`).join('')}</select></label></div>
+  <span class="help" id="v-ph"></span>
+  <div class="row"><label class="f" style="flex:1">Desde<input class="t" type="date" id="v-i" value="${t&&t.inicio||''}"></label><label class="f" style="flex:1">Hasta<input class="t" type="date" id="v-f" value="${t&&t.fin||''}"></label></div>
+  <p class="help" style="margin-top:-6px">Con las fechas te digo cuánto puedes gastar por día.</p>
+  <label class="switch"><input type="checkbox" id="v-c" ${porCat?'checked':''}> Dividir el presupuesto por categorías</label>
+  <div id="v-cats"></div>
+  <p class="stat bad" id="v-err" hidden></p>
+  <div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${isNew?'Crear viaje':'Guardar'}</button></div>`,save);
+ $$('[data-em]').forEach(b=>b.onclick=()=>{emoji=b.dataset.em;$$('[data-em]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ const mon=()=>$('#v-m').value,ph=()=>{const v=parseMonto($('#v-p').value);$('#v-ph').textContent=v?'= '+fmtC(v,mon()):'';csum()};
+ const drawCats=()=>{const box=$('#v-cats');if(!porCat){box.innerHTML='';return}
+  box.innerHTML='<div class="card" style="padding:4px 12px">'+CATS.map(([k,n,ic])=>`<div class="prow"><span class="n">${ic} ${n}</span><span class="inp"><input inputmode="decimal" data-c="${k}" value="${pc[k]?(+pc[k]).toLocaleString('es-CO'):''}" placeholder="0"></span></div>`).join('')+'</div><p class="stat" id="v-cs"></p>';
+  $$('[data-c]',box).forEach(i=>i.oninput=()=>{pc[i.dataset.c]=parseMonto(i.value);csum()});csum()};
+ const csum=()=>{const el=$('#v-cs');if(!el)return;const P=parseMonto($('#v-p').value),s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0),d=P-s;
+  el.className='stat '+(d>=0?'ok':'bad');el.textContent=!P?'Asignado: '+fmtC(s,mon()):d>0?'Asignado '+fmtC(s,mon())+' · sin asignar '+fmtC(d,mon()):d===0?'Todo el presupuesto está asignado ✓':'Te pasaste del total por '+fmtC(-d,mon())};
+ $('#v-p').oninput=ph;$('#v-m').onchange=ph;$('#v-c').onchange=()=>{porCat=$('#v-c').checked;drawCats()};ph();drawCats();
+ async function save(){const err=$('#v-err'),fail=m=>{err.textContent=m;err.hidden=false};const nombre=$('#v-n').value.trim(),P=parseMonto($('#v-p').value),i=$('#v-i').value,f=$('#v-f').value;
+  if(!nombre)return fail('Ponle un nombre al viaje.');if(!P)return fail('Escribe el presupuesto total.');if(i&&f&&f<i)return fail('La fecha final no puede ser antes de la inicial.');
+  const cats={};if(porCat){const s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0);if(s>P)return fail('Las categorías suman más que el presupuesto total.');for(const[k]of CATS)if(+pc[k]>0)cats[k]=+pc[k]}
+  const id=t?t.id:rid(),doc={nombre,emoji,presupuesto:P,moneda:mon(),inicio:i||null,fin:f||(i||null),cats,creado:t?t.creado:Date.now()};
+  try{await put('viajes',id,doc)}catch(_){return}closeSheet();if(isNew){location.hash='v='+id;toast('¡Viaje creado! Anota tus gastos hablando o escribiendo.',4000)}else toast('Viaje actualizado.')}}
+
+function openGasto(x,pre){const t=T.find(v=>v.id===TID);const G=x?{titulo:x.titulo,monto:+x.monto,cat:x.cat,fecha:x.fecha}:{titulo:pre&&pre.titulo||'',monto:pre&&pre.monto||0,cat:pre&&pre.cat||'otros',fecha:t.inicio&&hoy()<t.inicio?t.inicio:t.fin&&hoy()>t.fin?t.fin:hoy()};
+ openSheet(`<h3>${x?'Editar gasto':pre?'¿Lo anoto así?':'Nuevo gasto'}</h3>
+  <label class="f">¿Qué fue?<input class="t" id="g-t" maxlength="120" placeholder="Ej: Cena en la playa" value="${esc(G.titulo)}" ${pre?'':'autofocus'}></label>
+  <label class="f">¿Cuánto? (${esc(t.moneda)})<input class="t" id="g-a" inputmode="decimal" placeholder="Ej: 45.000" value="${G.monto?G.monto.toLocaleString('es-CO'):''}"><span class="help" id="g-ah"></span></label>
+  <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">Categoría</span><div class="ctiles">${CATS.map(([k,n,ic])=>`<button type="button" data-k="${k}" aria-pressed="${k===G.cat}"><span>${ic}</span>${n}</button>`).join('')}</div></div>
+  <label class="f">Fecha<input class="t" type="date" id="g-d" value="${G.fecha}"></label>
+  <div class="row" style="flex-wrap:wrap">${x?'<button type="button" class="btn danger" id="g-del">Borrar</button>':''}<span style="flex:1"></span><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar</button></div>`,save);
+ const ah=()=>{const v=parseMonto($('#g-a').value);$('#g-ah').textContent=v?'= '+fmtC(v,t.moneda):''};$('#g-a').oninput=ah;ah();
+ $('#g-t').addEventListener('input',()=>{if(!x&&!pickedCat){const k=catOf($('#g-t').value);G.cat=k;$$('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}});
+ let pickedCat=!!x;$$('[data-k]').forEach(b=>b.onclick=()=>{pickedCat=true;G.cat=b.dataset.k;$$('[data-k]').forEach(z=>z.setAttribute('aria-pressed',z===b))});
+ const d=$('#g-del');if(d)d.onclick=()=>confirmSheet('Borrar gasto','¿Borrar «'+(x.titulo||'Gasto')+'» de '+fmtC(x.monto,t.moneda)+'?','Borrar',async()=>{await del('viajegastos',x.id);toast('Gasto borrado.')});
+ async function save(){const titulo=$('#g-t').value.trim(),monto=parseMonto($('#g-a').value),fecha=$('#g-d').value||hoy();if(!monto){toast('Escribe cuánto fue.');return}
+  const before=estado(t).pct;const id=x?x.id:rid();
+  try{await put('viajegastos',id,{viaje:t.id,titulo:titulo||catInfo(G.cat)[1],monto,cat:G.cat,fecha,creado:x?x.creado:Date.now()})}catch(_){return}
+  closeSheet();setTimeout(()=>{const e=estado(t);if(before<1&&e.pct>=1)toast('⚠️ Llegaste al 100% del presupuesto del viaje.',4500);else if(before<.8&&e.pct>=.8)toast('Ojo: ya usaste el '+Math.round(e.pct*100)+'% del presupuesto.',4500);else toast(x?'Gasto actualizado.':'Anotado. Te quedan '+fmtC(e.queda,t.moneda)+'.')},150)}}
+
+$('#t-edit').onclick=()=>openViaje(T.find(v=>v.id===TID));
+$('#t-del').onclick=()=>{const t=T.find(v=>v.id===TID);confirmSheet('Borrar «'+t.nombre+'»','Se borrarán el viaje y sus '+gastosDe(t.id).length+' gastos. No se puede deshacer.','Borrar viaje',async()=>{for(const x of gastosDe(t.id))await del('viajegastos',x.id);await del('viajes',t.id);location.hash='';toast('Viaje borrado.')})};
+$('#t-share').onclick=async()=>{const t=T.find(v=>v.id===TID),e=estado(t),c=t.moneda;
+ const cs=CATS.map(([k,n,ic])=>[ic+' '+n,gastosDe(t.id).filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
+ const txt=`${t.emoji||'✈️'} ${t.nombre} (${fechas(t)})\nPresupuesto: ${fmtC(e.P,c)}\nGastado: ${fmtC(e.s,c)} (${Math.round(e.pct*100)}%)\n${e.queda>=0?'Quedan':'Pasado por'}: ${fmtC(Math.abs(e.queda),c)}\n\n${cs.map(r=>'• '+r[0]+': '+fmtC(r[1],c)).join('\n')}\n\nHecho con Finanzas by Rayito`;
+ try{if(navigator.share){await navigator.share({text:txt});return}}catch(er){if(er&&er.name==='AbortError')return}location.href='https://wa.me/?text='+encodeURIComponent(txt)};
+
+// anotar rápido (texto o voz)
+$('#qform').onsubmit=e=>{e.preventDefault();const v=$('#q').value.trim();if(!v){$('#q').focus();return}const p=parseFrase(v);$('#q').value='';openGasto(null,p)};
+let REC=null,busy=false;const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const micUI=st=>{const m=$('#mic');m.classList.toggle('live',st==='live');m.classList.toggle('busy',st==='busy');if(st!=='live')m.style.setProperty('--lv',0);$('#q').placeholder=st==='live'?'Te escucho… di qué gastaste':st==='busy'?'Entendiendo…':'Ej: taxi al aeropuerto 35 mil'};
+$('#mic').onclick=async()=>{if(busy)return;if(REC){REC.stop();return}
+ if(!window.FIN_VOICE||!FIN_VOICE.supported()){$('#q').focus();toast('Usa el micrófono de tu teclado para dictar y luego toca Anotar.');return}
+ if(!navigator.onLine){toast('Para dictar necesitas internet. Puedes escribirlo.');return}
+ try{REC=FIN_VOICE.record({onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');const blob=await REC.done;REC=null;busy=true;micUI('busy');
+  const text=await FIN_VOICE.transcribe(blob);if(text){openGasto(null,parseFrase(text))}else toast('No te escuché bien. Intenta de nuevo.')}
+ catch(err){REC=null;const c=err&&err.code;toast(c==='denied'?(IOS?'Micrófono bloqueado: Ajustes → Safari → Micrófono → Permitir.':'Micrófono bloqueado: dale permiso a la app en los ajustes del celular.'):c==='offline'?'Para dictar necesitas internet.':'No pude entender el audio. Intenta de nuevo.')}
+ finally{busy=false;if(!REC)micUI('')}};
+
+// ---------- arranque ----------
+claude.use('db').then(d=>{db=d;if(!d)return;
+ d.collection('viajes').onSnapshot(s=>{T=s.docs.map(x=>Object.assign({id:x.id},x.data()));route()});
+ d.collection('viajegastos').onSnapshot(s=>{X=s.docs.map(x=>Object.assign({id:x.id},x.data()));render()})});
+</script>
+</body>
+</html>

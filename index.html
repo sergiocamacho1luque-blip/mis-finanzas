@@ -25,6 +25,7 @@
 --mute:light-dark(#5b6b73,#93a7b0);--line:light-dark(#e4e6dc,#21404d);--head:light-dark(#13242e,#07131a);
 --acc:light-dark(#c4106f,#ff4fa7);--sea:light-dark(#1d7896,#7cc7e0);--seabg:light-dark(#dff1f7,#12323f);
 --red:light-dark(#c81e1e,#ff7070);--redbg:light-dark(#fdeaea,#3a171b);--brown:light-dark(#a8551b,#e7a067);--warnbg:light-dark(#fdf1e4,#352516)}
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#fbfbf2;--card:#fff;--ink:#13242e;--mute:#5b6b73;--line:#e4e6dc;--head:#13242e;--acc:#c4106f;--sea:#1d7896;--seabg:#dff1f7;--red:#c81e1e;--redbg:#fdeaea;--brown:#a8551b;--warnbg:#fdf1e4}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -56,10 +57,21 @@ h2:first-child{margin-top:4px}
 .icon svg{width:22px;height:22px}
 #mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px;--lv:0;transition:box-shadow .08s}#mic.live{box-shadow:0 0 0 calc(4px + var(--lv)*14px) #c4106f44;box-shadow:0 0 0 calc(4px + var(--lv)*14px) color-mix(in srgb,var(--acc) 30%,transparent)}#mic.busy{opacity:.6;animation:micb 1s ease-in-out infinite}@keyframes micb{50%{opacity:1}}#mic svg{width:24px;height:24px}
 .pv{display:grid;gap:8px;margin-bottom:12px}.pv p{margin:0;font-size:15px}.pv a{color:var(--acc)}.pv-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}.pv-ok{color:var(--mute)}
-#upd{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;top:calc(10px + env(safe-area-inset-top));z-index:40;background:#13242e;color:#fff;border-radius:14px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px #0005;font-size:14px;line-height:1.3;border:1px solid #ffffff22}
+#upd{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;top:calc(10px + env(safe-area-inset-top));z-index:48;background:#13242e;color:#fff;border-radius:14px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px #0005;font-size:14px;line-height:1.3;border:1px solid #ffffff22}
 #upd span{flex:1 1 auto;min-width:0}
 #upd-go{flex:none;white-space:nowrap;border:0;border-radius:10px;background:#ff4fa7;color:#fff;font-weight:800;min-height:40px;padding:0 14px;font-size:15px}
 #upd[hidden]{display:none}
+#apps{position:fixed;inset:0;z-index:45;background:var(--head);color:#eef6f8;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(28px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.ap-in{max-width:520px;margin:0 auto;display:grid;gap:12px}
+.ap-logo{width:76px;height:76px;border-radius:20px;box-shadow:0 10px 26px #0006;margin:0 0 4px}
+.ap-h{margin:0;font-size:clamp(26px,8vw,32px);line-height:1.15}.ap-h span{font-size:14px;font-weight:500;opacity:.7;margin-left:4px}
+.ap-q{margin:0 0 8px;opacity:.8}
+.ap-c{display:flex;align-items:center;gap:14px;background:#ffffff12;border:1px solid #ffffff1f;border-radius:20px;padding:18px 16px;color:#eef6f8;text-decoration:none;min-height:92px}
+.ap-c:active{background:#ffffff22}
+.ap-i{flex:none;width:56px;height:56px;border-radius:16px;background:#ffffff1a;display:grid;place-items:center;font-size:30px}
+.ap-t{flex:1;min-width:0;display:grid;gap:2px}.ap-t b{font-size:18px}.ap-t small{opacity:.75;font-size:14px;line-height:1.35}
+.ap-c i{font-style:normal;font-size:28px;opacity:.6}
+.tomenu{display:inline-flex;align-items:center;border-radius:999px;background:#ffffff1f;color:#eef6f8;text-decoration:none;font-size:12px;font-weight:700;padding:3px 10px;margin-right:8px;vertical-align:2px}
 .icon.live{background:var(--acc);color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.icon.live{animation:none}}
@@ -224,12 +236,23 @@ body.oculto input:focus{filter:none}
 </style>
 </head>
 <body>
+<div id="apps" hidden>
+ <div class="ap-in">
+  <img src="icon-192.png" alt="" class="ap-logo" width="76" height="76">
+  <h1 class="ap-h">Finanzas <span>by Rayito</span></h1>
+  <p class="ap-q">¿Qué quieres hacer hoy?</p>
+  <a class="ap-c" href="#inicio"><span class="ap-i">💼</span><span class="ap-t"><b>Finanzas personales</b><small>Tus gastos, ingresos, deudas y ahorros</small></span><i aria-hidden="true">›</i></a>
+  <a class="ap-c" href="split.html"><span class="ap-i">🤝</span><span class="ap-t"><b>Finanzas compartidas</b><small>Divide gastos con amigos, pareja o roomies y mira quién le debe a quién</small></span><i aria-hidden="true">›</i></a>
+  <a class="ap-c" href="viajes.html"><span class="ap-i">🧳</span><span class="ap-t"><b>Presupuesto de viaje</b><small>Ponle un tope a tu viaje y lleva la cuenta mientras viajas</small></span><i aria-hidden="true">›</i></a>
+ </div>
+</div>
+<script>(function(){var a=document.getElementById('apps');function s(){var h=location.hash;a.hidden=!(h===''||h==='#'||h==='#apps');document.documentElement.style.overflow=a.hidden?'':'hidden'}s();addEventListener('hashchange',s)})();</script>
 <div id="vpbar"><span>Vista previa</span><button type="button" data-vp="">Computador</button><button type="button" data-vp="phone">Celular</button><button type="button" data-vp="tablet">Tableta</button></div>
 <div id="app">
 <header><div class="wrap" style="position:relative">
   <button type="button" id="eye" class="icon" aria-pressed="false" aria-label="Modo oculto" style="position:absolute;top:0;right:16px;background:#ffffff1f;color:#eef6f8;width:auto;padding:0 12px;gap:6px;display:flex;align-items:center;font-size:13px;font-weight:600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="eye-i"></svg><span id="eye-t">Ocultar</span></button>
   <button type="button" id="vpb" class="icon" aria-label="Cambiar vista: computador, celular o tableta" style="position:absolute;top:0;right:132px;background:#ffffff1f;color:#eef6f8;width:auto;padding:0 12px;gap:6px;display:flex;align-items:center;font-size:13px;font-weight:600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6"/><rect x="17" y="8" width="5" height="11" rx="1"/></svg><span>Vista</span></button>
-  <p class="brand">Finanzas <span>by Rayito</span></p>
+  <p class="brand"><a href="#apps" class="tomenu" aria-label="Volver al menú">‹ Menú</a>Finanzas <span>by Rayito</span></p>
   <p class="mes" id="h-mes">Este mes</p>
   <button type="button" id="syncpill" style="display:inline-flex;align-items:center;gap:6px;border:0;background:#ffffff14;color:#eef6f8;border-radius:999px;padding:2px 10px;font-size:12px;min-height:26px;margin:4px 0 0;cursor:pointer"><i style="width:8px;height:8px;border-radius:50%;background:#7cc7e0;display:inline-block"></i><span>Cargando…</span></button>
   <p class="big" id="h-bal">$0</p>

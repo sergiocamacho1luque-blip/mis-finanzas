@@ -1,7 +1,7 @@
 /* Mis finanzas — service worker: la app abre sin internet. */
-const VERSION = 'v8-2026-11-30';
+const VERSION = 'v9-2026-11-30';
 const CACHE = 'mis-finanzas-' + VERSION;
-const SHELL = ['./', './index.html', './store.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png', './icon-180.png', './politica-privacidad.html'];
+const SHELL = ['./', './index.html', './store.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png', './icon-180.png', './split.html', './viajes.html', './ui.css', './politica-privacidad.html'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('mis-finanzas-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });

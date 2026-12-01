@@ -358,6 +358,7 @@
     setTimeout(ensureConsent, 600);
     return DB;
   })();
+  window.FIN_API = { ready, api, uid: () => sess && sess.user && sess.user.id, email: () => sess && sess.user && sess.user.email };
   window.claude = {
     use(name) {
       if (name === 'db') return ready;

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Finanzas compartidas · Finanzas by Rayito</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#13242e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<style>
+.gcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 10px;color:var(--ink)}
+.gem{flex:none;width:48px;height:48px;border-radius:14px;background:var(--soft);display:grid;place-items:center;font-size:26px}
+.gtx{flex:1;min-width:0;display:grid}
+.gtx b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gtx small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gst{flex:none;text-align:right;font-size:14px;font-weight:700;max-width:42%}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.sum div{background:#ffffff14;border-radius:14px;padding:10px 12px}
+.sum small{display:block;opacity:.75;font-size:12px}.sum b{font-size:18px}
+.day{font-size:13px;color:var(--mute);font-weight:700;margin:16px 0 6px;text-transform:capitalize}
+.ex{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:0 0 8px;color:var(--ink)}
+.ex .ic{flex:none;width:42px;height:42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:21px}
+.ex .tx{flex:1;min-width:0;display:grid}
+.ex .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex .tx small{color:var(--mute);font-size:13px}
+.ex .am{flex:none;text-align:right;display:grid}
+.ex .am b{font-size:16px}.ex .am small{font-size:12px}
+.ex.pago{background:var(--okbg);border-color:transparent}
+.bal{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
+.bal:last-child{border-bottom:0}
+.bal .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.bal .hd b{font-size:16px}
+.dv{display:grid;grid-template-columns:1fr 1fr;height:10px;border-radius:999px;background:var(--soft);overflow:hidden}
+.dv i{display:block;height:100%}
+.dv .l{justify-self:end;background:var(--red);border-radius:999px 0 0 999px}
+.dv .r{background:var(--ok);border-radius:0 999px 999px 0}
+.tr{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tr:last-child{border-bottom:0}
+.tr .who{flex:1;min-width:0;font-size:15px}
+.tr .who b{font-weight:800}
+.tr .btn{min-height:40px;padding:0 12px;font-size:14px;flex:none}
+.mrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mrow .mn{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.mrow .ms{flex:none;min-width:82px;text-align:right;font-size:15px}
+.mrow input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc);flex:none;margin:0}
+.mrow.off .mn,.mrow.off .ms{opacity:.45;text-decoration:line-through}
+.inp{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 10px;min-height:44px;width:118px;flex:none}
+.inp input{border:0;background:none;width:100%;min-width:0;font-size:16px;text-align:right;outline:none}
+.inp i{font-style:normal;color:var(--mute)}
+.step{display:flex;align-items:center;gap:6px;flex:none}
+.step button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px;line-height:1}
+.step b{min-width:22px;text-align:center}
+.stat{font-size:14px;font-weight:700;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.stat.ok{background:var(--okbg);color:var(--ok)}.stat.bad{background:var(--redbg);color:var(--red)}
+.emojis{display:flex;flex-wrap:wrap;gap:6px}
+.emojis button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:22px}
+.emojis button[aria-pressed=true]{border:2px solid var(--acc);background:var(--soft)}
+.mem{display:flex;gap:8px;align-items:center}
+.mem input{flex:1}
+.mem .del{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:18px}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.tag.on{background:var(--okbg);color:var(--ok)}
+.lst{display:grid;gap:0}
+.lst .it{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}
+.lst .it:last-child{border-bottom:0}
+.lst .it span.n{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.lst .it button{border:0;background:var(--soft);border-radius:10px;min-height:36px;padding:0 10px;font-size:13px;font-weight:700}
+.syncpill{display:inline-flex;align-items:center;gap:6px;border:0;background:#ffffff14;color:#eef6f8;border-radius:999px;padding:2px 10px;font-size:12px;min-height:26px;margin-top:6px}
+.syncpill i{width:8px;height:8px;border-radius:50%;background:#7cc7a0}
+.syncpill.off i{background:#e7a067}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="topbar">
+    <a class="back" id="back" href="index.html#apps" aria-label="Volver">‹ Menú</a>
+    <p class="brand" style="margin-left:auto">Finanzas <span>by Rayito</span></p>
+  </div>
+  <h1 id="h-t">Finanzas compartidas</h1>
+  <p class="sub" id="h-s">Divide gastos con tu gente y mira cuánto le toca a cada quien.</p>
+  <div class="sum" id="h-sum" hidden></div>
+  <button type="button" class="syncpill" id="sync"><i></i><span>Conectando…</span></button>
+</div></header>
+
+<main class="wrap">
+  <section id="v-list">
+    <div id="glist" style="margin-top:18px"></div>
+  </section>
+
+  <section id="v-group" hidden>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-t="gastos" aria-selected="true">Gastos</button>
+      <button type="button" role="tab" data-t="saldos" aria-selected="false">Saldos</button>
+      <button type="button" role="tab" data-t="grupo" aria-selected="false">Grupo</button>
+    </div>
+    <div id="t-gastos"></div>
+    <div id="t-saldos" hidden></div>
+    <div id="t-grupo" hidden></div>
+  </section>
+</main>
+
+<button type="button" class="fab" id="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="fab-t">Nuevo grupo</span></button>
+<div class="sheet" id="sheet" hidden><form class="panel" id="sform" novalidate></form></div>
+<div id="toast" hidden role="status"></div>
+
+<script src="store.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round(n)<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-CO');
+const hoy=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+let tt=0;function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)}
+function parseMonto(v){if(typeof v==='number')return v;let s=String(v||'').toLowerCase().trim();if(!s)return 0;let mult=1;
+ if(/mill[oó]n|millones|\bm\b/.test(s))mult=1e6;else if(/\bmil\b|\bk\b|lucas?|luca/.test(s))mult=1e3;
+ let num=s.replace(/[^\d.,]/g,'');if(!num)return 0;
+ if(mult>1){num=num.replace(',','.');if((num.match(/\./g)||[]).length>1)num=num.replace(/\./g,'')}else num=num.replace(/[.,]/g,'');
+ const n=parseFloat(num);return isFinite(n)?Math.round(n*mult):0}
+const ICONS=[[/almuer|comida|cena|desayun|restaur|pizza|hambur|asado|food/,'🍽️'],[/mercado|super|d1|éxito|exito|ara\b|olímpica|olimpica|carulla/,'🛒'],[/hotel|airbnb|hostal|alojam|cabaña|cabana|finca/,'🏨'],[/taxi|uber|didi|bus|transp|peaje|parque|metro|cabify/,'🚕'],[/gasolin|tanque|combust/,'⛽'],[/vuelo|avión|avion|tiquete|aerol/,'✈️'],[/cerve|trago|bar\b|rumba|discoteca|guaro|ron\b/,'🍻'],[/arriendo|renta|luz|agua|internet|gas\b|servicio|administr/,'🏠'],[/regalo|cumple/,'🎁'],[/tour|entrada|museo|parque|actividad|boleta/,'🎟️'],[/caf[eé]|tinto|pan\b|panader/,'☕']];
+const iconFor=t=>{t=String(t||'').toLowerCase();for(const[r,e]of ICONS)if(r.test(t))return e;return '🧾'};
+const EMOJIS=['👥','🏖️','🏠','✈️','🍻','🍽️','🎉','🚗','⛺','💑','⚽','🎓','🛒','🎁'];
+
+// ---------- datos: caché local + cola sin conexión + sincronización ----------
+const API=window.FIN_API;let D={groups:[],members:[],exp:[],last:null},Q=[],syncing=false,online=false;
+const CK=()=>'split_v1_'+(API.uid()||'x');
+function saveLocal(){try{localStorage.setItem(CK(),JSON.stringify({D,Q}))}catch(_){}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(CK())||'null');if(j){D=j.D||D;Q=j.Q||[]}}catch(_){}}
+function setPill(){const p=$('#sync'),n=Q.length;p.classList.toggle('off',!navigator.onLine||!online);
+ p.querySelector('span').textContent=!navigator.onLine?('Sin conexión'+(n?' · '+n+' por subir':'')):syncing?'Sincronizando…':n?n+' por subir':'Sincronizado'}
+function enqueue(op){Q.push(op);saveLocal();setPill();flushSoon()}
+let fs=0;function flushSoon(){clearTimeout(fs);fs=setTimeout(sync,250)}
+async function runOp(op){
+ if(op.t==='upsert')return API.api(op.table+'?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(op.row)});
+ if(op.t==='insert')return API.api(op.table,{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(op.row)});
+ if(op.t==='patch')return API.api(op.path,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(op.body)});
+ if(op.t==='delete')return API.api(op.path,{method:'DELETE'});
+ if(op.t==='rpc')return API.api('rpc/'+op.fn,{method:'POST',body:JSON.stringify(op.args)});
+}
+async function flush(){while(Q.length){const op=Q[0];try{await runOp(op)}catch(e){const m=String(e&&e.message||'');
+  if(/HTTP (4\d\d)/.test(m)&&!/HTTP 401|HTTP 408|HTTP 429/.test(m)){Q.shift();saveLocal();toast('Un cambio no se pudo guardar y se descartó.');console.warn(op,m);continue}throw e}
+  Q.shift();saveLocal()}}
+async function sync(){if(syncing||!API.uid())return;if(!navigator.onLine){online=false;setPill();render();return}
+ syncing=true;setPill();
+ try{await flush();
+  const g=await(await API.api('split_groups?select=id,name,emoji,default_split,invite_code,created_by,updated_at')).json();
+  const m=await(await API.api('split_members?select=id,group_id,user_id,name,created_at&order=created_at')).json();
+  const e=await(await API.api('split_expenses?select=*&order=updated_at'+(D.last?'&updated_at=gte.'+encodeURIComponent(D.last):''))).json();
+  const byId=new Map(D.exp.map(x=>[x.id,x]));for(const x of e){byId.set(x.id,x);if(!D.last||x.updated_at>D.last)D.last=x.updated_at}
+  const pend=new Set(Q.filter(o=>o.t==='upsert').map(o=>o.row.id));
+  D.groups=g;D.members=m.concat(D.members.filter(x=>x._local&&!m.some(y=>y.id===x.id)&&Q.some(o=>o.row&&o.row.id===x.id)));
+  const gids=new Set(g.map(x=>x.id).concat(Q.filter(o=>o.t==='rpc'&&o.fn==='create_split_group').map(o=>o.args.p_id)));
+  D.exp=[...byId.values()].filter(x=>gids.has(x.group_id)||pend.has(x.id));online=true;saveLocal();
+ }catch(err){online=false;console.warn('sync',err)}
+ syncing=false;setPill();render()}
+
+// ---------- cálculos ----------
+const membersOf=gid=>D.members.filter(m=>m.group_id===gid);
+const meIn=gid=>D.members.find(m=>m.group_id===gid&&m.user_id===API.uid());
+const expOf=gid=>D.exp.filter(x=>x.group_id===gid&&!x.deleted);
+const mname=(gid,id)=>{const m=D.members.find(x=>x.id===id);if(!m)return 'Alguien';const me=meIn(gid);return me&&me.id===id?m.name+' (tú)':m.name};
+function allocate(total,w){const ids=Object.keys(w).filter(k=>+w[k]>0),W=ids.reduce((a,k)=>a+(+w[k]),0),out={};if(!W)return out;let acc=0;const rem=[];
+ for(const k of ids){const x=total*(+w[k])/W,f=Math.floor(x);out[k]=f;acc+=f;rem.push([x-f,k])}rem.sort((a,b)=>b[0]-a[0]);
+ let left=Math.round(total-acc);for(let i=0;left>0&&i<rem.length;i++,left--)out[rem[i][1]]++;return out}
+function shares(e){const r=e.shares||{},T=Math.round(+e.amount||0);
+ if(e.mode==='montos'){const o={};for(const k in r)if(+r[k]>0)o[k]=Math.round(+r[k]);return o}
+ if(e.mode==='porcentajes'||e.mode==='partes')return allocate(T,r);
+ const w={};for(const k in r)if(r[k])w[k]=1;return allocate(T,w)}
+function balances(gid){const net={},paid={},owed={};for(const m of membersOf(gid)){net[m.id]=0;paid[m.id]=0;owed[m.id]=0}
+ for(const e of expOf(gid)){const a=+e.amount;
+  if(e.kind==='pago'){if(e.paid_by in net)net[e.paid_by]+=a;if(e.paid_to in net)net[e.paid_to]-=a;continue}
+  if(e.paid_by in net){paid[e.paid_by]+=a;net[e.paid_by]+=a}
+  const s=shares(e);for(const k in s)if(k in net){owed[k]+=s[k];net[k]-=s[k]}}
+ return{net,paid,owed}}
+function settle(net){const d=[],c=[];for(const k in net){const v=Math.round(net[k]);if(v<0)d.push([k,-v]);else if(v>0)c.push([k,v])}
+ d.sort((a,b)=>b[1]-a[1]);c.sort((a,b)=>b[1]-a[1]);const t=[];let i=0,j=0;
+ while(i<d.length&&j<c.length){const x=Math.min(d[i][1],c[j][1]);if(x>=1)t.push({de:d[i][0],para:c[j][0],monto:x});d[i][1]-=x;c[j][1]-=x;if(d[i][1]<1)i++;if(c[j][1]<1)j++}return t}
+const totalGastado=gid=>expOf(gid).filter(e=>e.kind!=='pago').reduce((a,e)=>a+(+e.amount),0);
+
+// ---------- navegación ----------
+let GID=null,TAB='gastos',LIM=25;
+function route(){const h=new URLSearchParams(location.hash.slice(1));GID=h.get('g');TAB=h.get('t')||'gastos';
+ if(GID&&!D.groups.some(g=>g.id===GID)&&!Q.some(o=>o.args&&o.args.p_id===GID))GID=null;render()}
+const go=(g,t)=>{location.hash=g?('g='+g+(t?'&t='+t:'')):''};
+addEventListener('hashchange',()=>{LIM=25;route();scrollTo(0,0)});
+$$('.tabs button').forEach(b=>b.onclick=()=>go(GID,b.dataset.t));
+$('#back').onclick=e=>{if(GID){e.preventDefault();go(null)}};
+$('#sync').onclick=()=>sync();
+$('#fab').onclick=()=>GID?openExpense():openGroup();
+
+// ---------- pintar ----------
+function render(){
+ const g=GID&&D.groups.find(x=>x.id===GID);
+ $('#v-list').hidden=!!g;$('#v-group').hidden=!g;$('#back').textContent=g?'‹ Grupos':'‹ Menú';
+ $('#fab-t').textContent=g?'Gasto':'Nuevo grupo';
+ if(!g){$('#h-t').textContent='Finanzas compartidas';$('#h-s').textContent='Divide gastos con tu gente y mira cuánto le toca a cada quien.';$('#h-sum').hidden=true;renderList();return}
+ $('#h-t').textContent=(g.emoji||'👥')+' '+g.name;
+ const mm=membersOf(g.id);$('#h-s').textContent=mm.map(m=>m.name).join(' · ');
+ const me=meIn(g.id),b=balances(g.id),tot=totalGastado(g.id),mine=me?Math.round(b.net[me.id]||0):0;
+ $('#h-sum').hidden=false;
+ $('#h-sum').innerHTML=`<div><small>Total del grupo</small><b>${fmt(tot)}</b></div><div><small>${me?(mine>0?'Te deben':mine<0?'Debes':'Tu saldo'):'Gastos'}</small><b>${me?(mine?fmt(Math.abs(mine)):'A paz y salvo'):expOf(g.id).length}</b></div>`;
+ $$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===TAB));
+ ['gastos','saldos','grupo'].forEach(t=>$('#t-'+t).hidden=t!==TAB);
+ if(TAB==='gastos')renderGastos(g);else if(TAB==='saldos')renderSaldos(g);else renderGrupo(g);
+}
+function renderList(){const L=$('#glist');
+ if(!D.groups.length){L.innerHTML=`<div class="card empty"><div class="big">🤝</div><h2 style="margin:10px 0 4px">Cuentas claras, amistades largas</h2>
+  <p class="mut" style="margin:0">Para viajes, el apartamento, salidas o la pareja.</p>
+  <ol class="steps"><li><b class="n">1</b><span>Crea un grupo y agrega a las personas.</span></li><li><b class="n">2</b><span>Invítalas con un enlace: cada quien anota desde su celular lo que pagó.</span></li><li><b class="n">3</b><span>La app calcula cuánto le toca a cada uno y quién le debe a quién.</span></li></ol>
+  <p class="note" style="margin:16px 0 0">La app no mueve plata: solo te dice cuánto debe transferir cada persona. Las transferencias las hacen ustedes.</p>
+  <button type="button" class="btn block" style="margin-top:16px" id="g-new">Crear mi primer grupo</button></div>`;$('#g-new').onclick=()=>openGroup();return}
+ const last=gid=>expOf(gid).reduce((a,e)=>a>e.updated_at?a:e.updated_at,'');
+ L.innerHTML='<h2 style="margin-top:0">Tus grupos</h2>'+[...D.groups].sort((a,b)=>(last(b.id)||b.updated_at).localeCompare(last(a.id)||a.updated_at)).map(g=>{
+  const me=meIn(g.id),b=balances(g.id),v=me?Math.round(b.net[me.id]||0):0,mm=membersOf(g.id);
+  const st=me?(v>0?`<span class="pos">Te deben<br>${fmt(v)}</span>`:v<0?`<span class="neg">Debes<br>${fmt(-v)}</span>`:'<span class="mut">A paz<br>y salvo</span>'):`<span class="mut">${fmt(totalGastado(g.id))}</span>`;
+  return `<button type="button" class="gcard" data-g="${g.id}"><span class="gem">${esc(g.emoji||'👥')}</span><span class="gtx"><b>${esc(g.name)}</b><small>${esc(mm.map(m=>m.name).join(', '))}</small></span><span class="gst">${st}</span></button>`}).join('');
+ $$('.gcard',L).forEach(b=>b.onclick=()=>go(b.dataset.g))}
+function dayLabel(d){const t=hoy();if(d===t)return 'Hoy';const y=new Date(Date.now()-864e5);y.setMinutes(y.getMinutes()-y.getTimezoneOffset());if(d===y.toISOString().slice(0,10))return 'Ayer';
+ return new Date(d+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})}
+function renderGastos(g){const el=$('#t-gastos'),me=meIn(g.id);
+ const xs=expOf(g.id).sort((a,b)=>(b.date+b.created_at).localeCompare(a.date+a.created_at));
+ if(!xs.length){el.innerHTML=`<div class="card empty" style="margin-top:14px"><div class="big">🧾</div><p style="margin:10px 0 0"><b>Aún no hay gastos.</b><br><span class="mut">Toca <b>+ Gasto</b> para anotar el primero: qué fue, cuánto, quién pagó y cómo se divide.</span></p></div>`;return}
+ let h='',cur='';for(const e of xs.slice(0,LIM)){if(e.date!==cur){cur=e.date;h+=`<p class="day">${esc(dayLabel(e.date))}</p>`}
+  if(e.kind==='pago'){h+=`<button type="button" class="ex pago" data-e="${e.id}"><span class="ic">✅</span><span class="tx"><b>${esc(mname(g.id,e.paid_by))} le pagó a ${esc(mname(g.id,e.paid_to))}</b><small>Pago entre ustedes</small></span><span class="am"><b>${fmt(e.amount)}</b></span></button>`;continue}
+  const s=shares(e),mine=me?(s[me.id]||0):null;
+  h+=`<button type="button" class="ex" data-e="${e.id}"><span class="ic">${iconFor(e.title)}</span><span class="tx"><b>${esc(e.title||'Gasto')}</b><small>Pagó ${esc(mname(g.id,e.paid_by))}</small></span><span class="am"><b>${fmt(e.amount)}</b>${me?`<small class="${mine?'':'mut'}">${mine?'Tu parte '+fmt(mine):'No participas'}</small>`:''}</span></button>`}
+ if(xs.length>LIM)h+=`<button type="button" class="btn ghost more" id="more">Ver ${Math.min(25,xs.length-LIM)} más</button>`;
+ el.innerHTML=h;$$('.ex',el).forEach(b=>b.onclick=()=>{const e=D.exp.find(x=>x.id===b.dataset.e);e.kind==='pago'?openPago(e):openExpense(e)});
+ const mo=$('#more');if(mo)mo.onclick=()=>{LIM+=25;renderGastos(g)}}
+function shareText(g){const b=balances(g.id),t=settle(b.net),mm=membersOf(g.id);
+ let s=`💸 ${g.emoji||''} ${g.name} — cuentas al ${new Date().toLocaleDateString('es-CO',{day:'numeric',month:'long'})}\nTotal gastado: ${fmt(totalGastado(g.id))}\n\nSaldos:\n`;
+ for(const m of mm){const v=Math.round(b.net[m.id]||0);s+=`• ${m.name}: ${v>0?'le deben '+fmt(v):v<0?'debe '+fmt(-v):'a paz y salvo'}\n`}
+ s+=t.length?'\nPara quedar a paz y salvo:\n'+t.map(x=>`• ${mname(g.id,x.de).replace(' (tú)','')} → ${mname(g.id,x.para).replace(' (tú)','')}: ${fmt(x.monto)}`).join('\n'):'\n¡Todos a paz y salvo! 🎉';
+ return s+'\n\nHecho con Finanzas by Rayito'}
+async function shareOut(text){try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ location.href='https://wa.me/?text='+encodeURIComponent(text)}
+function renderSaldos(g){const el=$('#t-saldos'),b=balances(g.id),mm=membersOf(g.id),t=settle(b.net),me=meIn(g.id);
+ const max=Math.max(1,...mm.map(m=>Math.abs(b.net[m.id]||0)));
+ let h=`<h2>¿Cómo va cada quien?</h2><div class="card">`+mm.map(m=>{const v=Math.round(b.net[m.id]||0),w=Math.round(Math.abs(v)/max*100);
+  return `<div class="bal"><div class="hd"><b>${esc(mname(g.id,m.id))}</b><span class="${v>0?'pos':v<0?'neg':'mut'}" style="font-weight:800">${v>0?'Le deben '+fmt(v):v<0?'Debe '+fmt(-v):'A paz y salvo'}</span></div>
+  <div class="dv"><i class="l" style="width:${v<0?w:0}%"></i><i class="r" style="width:${v>0?w:0}%"></i></div>
+  <small class="mut">Pagó ${fmt(b.paid[m.id])} · Le corresponde ${fmt(b.owed[m.id])}</small></div>`}).join('')+`</div>`;
+ h+=`<h2>Para quedar a paz y salvo</h2>`;
+ if(!t.length)h+=`<div class="card empty"><div class="big">🎉</div><p style="margin:8px 0 0"><b>¡Todos están a paz y salvo!</b></p></div>`;
+ else h+=`<div class="card">`+t.map((x,i)=>`<div class="tr"><span class="who"><b>${esc(mname(g.id,x.de))}</b> le transfiere a <b>${esc(mname(g.id,x.para))}</b><br><span style="font-size:18px;font-weight:800">${fmt(x.monto)}</span></span><button type="button" class="btn soft" data-i="${i}">Ya pagó</button></div>`).join('')+
+  `<p class="help" style="margin-top:10px">Es la forma con menos transferencias. Cuando alguien pague, toca <b>Ya pagó</b> para registrarlo.</p></div>`;
+ h+=`<div class="row" style="margin-top:14px;flex-wrap:wrap"><button type="button" class="btn" id="s-share">Compartir cuentas</button><button type="button" class="btn ghost" id="s-pay">Registrar un pago</button></div>
+  <p class="note" style="margin-top:14px">La app no mueve plata: solo calcula cuánto le toca a cada quien. Las transferencias las hacen ustedes por Nequi, banco o efectivo.</p>`;
+ el.innerHTML=h;$$('.tr .btn',el).forEach(bt=>bt.onclick=()=>{const x=t[+bt.dataset.i];openPago(null,x)});
+ $('#s-share').onclick=()=>shareOut(shareText(g));$('#s-pay').onclick=()=>openPago()}
+function inviteLink(g){return location.origin+location.pathname.replace(/[^/]*$/,'')+'split.html#unirse='+g.invite_code}
+function renderGrupo(g){const el=$('#t-grupo'),mm=membersOf(g.id),me=meIn(g.id),ds=g.default_split||{mode:'iguales'};
+ const used=new Set();for(const e of D.exp.filter(x=>x.group_id===g.id&&!x.deleted)){used.add(e.paid_by);if(e.paid_to)used.add(e.paid_to);for(const k in (e.shares||{}))used.add(k)}
+ el.innerHTML=`<h2>Invitar personas</h2><div class="card"><p style="margin:0 0 12px">Comparte este enlace. Cada persona entra con su cuenta, elige quién es en el grupo y desde ese momento anota sus gastos desde su celular. <b>Solo ve este grupo</b>, nada más de tus finanzas.</p>
+  <div class="row" style="flex-wrap:wrap"><button type="button" class="btn" id="i-share"${g.invite_code?'':' disabled'}>Enviar invitación</button><button type="button" class="btn ghost" id="i-copy"${g.invite_code?'':' disabled'}>Copiar enlace</button></div>${g.invite_code?'':'<p class="help" style="margin-top:8px">El enlace estará listo cuando haya conexión.</p>'}</div>
+  <h2>Personas</h2><div class="card lst">${mm.map(m=>`<div class="it"><span class="n">${esc(m.name)}${me&&me.id===m.id?' <span class="mut">(tú)</span>':''}</span><span class="tag${m.user_id?' on':''}">${m.user_id?'✓ conectado':'sin conectar'}</span><button type="button" data-r="${m.id}">Editar</button></div>`).join('')}
+   <button type="button" class="btn ghost block" style="margin-top:12px" id="m-add">+ Agregar persona</button></div>
+  <h2>Cómo se dividen los gastos</h2><div class="card"><p style="margin:0 0 6px"><b>${ds.mode==='porcentajes'?'Por porcentajes':'Partes iguales'}</b></p>
+   ${ds.mode==='porcentajes'?`<p class="help" style="margin:0 0 10px">${mm.map(m=>esc(m.name)+' '+((ds.pct||{})[m.id]||0)+'%').join(' · ')}</p>`:'<p class="help" style="margin:0 0 10px">Cada gasto nuevo se divide igual entre todos. En cada gasto puedes cambiarlo o sacar a alguien.</p>'}
+   <button type="button" class="btn ghost" id="g-edit">Editar grupo</button></div>
+  <h2>Más opciones</h2><div class="card row" style="flex-wrap:wrap">${g.created_by===API.uid()?'<button type="button" class="btn danger" id="g-del">Borrar grupo</button>':''}<button type="button" class="btn ghost" id="g-leave">Salir del grupo</button></div>`;
+ const link=inviteLink(g),msg=`Te invito a llevar las cuentas de «${g.name}» en Finanzas by Rayito. Entra aquí, crea tu cuenta y anota lo que pagues: ${link}`;
+ $('#i-share').onclick=()=>shareOut(msg);
+ $('#i-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Enlace copiado.')}catch(_){prompt('Copia este enlace:',link)}};
+ $$('[data-r]',el).forEach(b=>b.onclick=()=>openMember(g,D.members.find(m=>m.id===b.dataset.r),used.has(b.dataset.r)));
+ $('#m-add').onclick=()=>openMember(g,null,false);$('#g-edit').onclick=()=>openGroup(g);
+ const del=$('#g-del');if(del)del.onclick=()=>confirmSheet('Borrar «'+g.name+'»','Se borrarán el grupo y sus '+expOf(g.id).length+' gastos para todas las personas. No se puede deshacer.','Borrar grupo',()=>{enqueue({t:'delete',path:'split_groups?id=eq.'+g.id});D.groups=D.groups.filter(x=>x.id!==g.id);go(null);toast('Grupo borrado.')});
+ $('#g-leave').onclick=()=>confirmSheet('Salir de «'+g.name+'»','Dejarás de ver este grupo. Tus gastos y tu lugar se conservan para que las cuentas de los demás sigan cuadrando.','Salir',()=>{enqueue({t:'rpc',fn:'leave_split_group',args:{p_group:g.id}});D.groups=D.groups.filter(x=>x.id!==g.id);go(null);toast('Saliste del grupo.')})}
+
+// ---------- hojas ----------
+const sheet=$('#sheet'),sform=$('#sform');
+function openSheet(html,onSubmit){sform.innerHTML='<button type="button" class="x" data-close aria-label="Cerrar">×</button>'+html;sheet.hidden=false;
+ sform.onsubmit=e=>{e.preventDefault();onSubmit&&onSubmit()};sform.scrollTop=0;
+ const f=sform.querySelector('[autofocus]');if(f&&matchMedia('(hover:hover)').matches)setTimeout(()=>f.focus(),50)}
+function closeSheet(){sheet.hidden=true;sform.innerHTML='';sheet.style.height='';sheet.style.top=''}
+sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('[data-close]'))closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+if(window.visualViewport){const vv=visualViewport,fit=()=>{if(sheet.hidden)return;const kb=innerHeight-vv.height>120;sheet.style.height=kb?vv.height+'px':'';sheet.style.top=kb?vv.offsetTop+'px':''};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+sform.addEventListener('focusin',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)});
+function confirmSheet(title,text,btn,fn){openSheet(`<h3>${esc(title)}</h3><p style="margin:0">${esc(text)}</p><div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn danger">${esc(btn)}</button></div>`,()=>{closeSheet();fn()})}
+
+// grupo: crear / editar
+function openGroup(g){const isNew=!g;const mm=g?membersOf(g.id).map(m=>({id:m.id,name:m.name,me:m.user_id===API.uid(),linked:!!m.user_id,old:true})):[{id:uuid(),name:'',me:true},{id:uuid(),name:''}];
+ let emoji=g?g.emoji:'👥',ds=JSON.parse(JSON.stringify(g?g.default_split||{mode:'iguales'}:{mode:'iguales'}));
+ openSheet(`<h3>${isNew?'Nuevo grupo':'Editar grupo'}</h3>
+  <label class="f">Nombre del grupo<input class="t" id="g-name" maxlength="80" placeholder="Ej: Vacaciones Santa Marta" value="${esc(g?g.name:'')}" autofocus></label>
+  <div class="f" style="display:grid;gap:6px"><span class="help" style="font-weight:600">Ícono</span><div class="emojis">${EMOJIS.map(e=>`<button type="button" data-em="${e}" aria-pressed="${e===emoji}">${e}</button>`).join('')}</div></div>
+  ${isNew?`<div style="display:grid;gap:8px"><span class="help" style="font-weight:600">¿Quiénes están? <span style="font-weight:400">(el primero eres tú)</span></span><div id="g-mem" style="display:grid;gap:8px"></div><button type="button" class="btn ghost" id="g-addm">+ Agregar persona</button><p class="help">No necesitan tener la app todavía: luego les mandas la invitación.</p></div>`:''}
+  <div style="display:grid;gap:8px"><span class="help" style="font-weight:600">¿Cómo se dividen normalmente los gastos?</span><div class="seg"><button type="button" data-ds="iguales" aria-pressed="${ds.mode!=='porcentajes'}">Partes iguales</button><button type="button" data-ds="porcentajes" aria-pressed="${ds.mode==='porcentajes'}">Porcentajes</button></div><div id="g-pct"></div><p class="help">Es lo que viene marcado en cada gasto nuevo. Siempre lo puedes cambiar gasto por gasto.</p></div>
+  <p class="stat bad" id="g-err" hidden></p>
+  <div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${isNew?'Crear grupo':'Guardar'}</button></div>`,save);
+ $$('[data-em]').forEach(b=>b.onclick=()=>{emoji=b.dataset.em;$$('[data-em]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ const drawMem=()=>{const box=$('#g-mem');if(!box)return;box.innerHTML=mm.map((m,i)=>`<div class="mem"><input class="t" data-mi="${i}" maxlength="60" placeholder="${i===0?'Tu nombre':'Nombre de la persona'}" value="${esc(m.name)}">${i===0?'<span class="tag on">tú</span>':`<button type="button" class="del" data-rm="${i}" aria-label="Quitar">×</button>`}</div>`).join('');
+  $$('[data-mi]',box).forEach(inp=>inp.oninput=()=>{mm[+inp.dataset.mi].name=inp.value;drawPct(false)});
+  $$('[data-rm]',box).forEach(b=>b.onclick=()=>{mm.splice(+b.dataset.rm,1);drawMem();drawPct(true)})};
+ const drawPct=(rebuild=true)=>{const box=$('#g-pct');if(ds.mode!=='porcentajes'){box.innerHTML='';return}ds.pct=ds.pct||{};
+  if(rebuild||!box.children.length){box.innerHTML='<div class="card" style="padding:4px 12px">'+mm.map(m=>`<div class="mrow"><span class="mn" data-pn="${m.id}">${esc(m.name||'Persona')}</span><span class="inp"><input inputmode="decimal" data-p="${m.id}" value="${ds.pct[m.id]??''}" placeholder="0"><i>%</i></span></div>`).join('')+'</div><p class="stat" id="g-psum"></p>';
+   $$('[data-p]',box).forEach(inp=>inp.oninput=()=>{ds.pct[inp.dataset.p]=parseFloat(inp.value.replace(',','.'))||0;psum()})}
+  else mm.forEach(m=>{const n=box.querySelector(`[data-pn="${m.id}"]`);if(n)n.textContent=m.name||'Persona'});psum()};
+ const psum=()=>{const el=$('#g-psum');if(!el)return;const s=mm.reduce((a,m)=>a+(+ds.pct[m.id]||0),0),d=Math.round((100-s)*100)/100;el.className='stat '+(Math.abs(d)<.01?'ok':'bad');el.textContent=Math.abs(d)<.01?'Suma 100% ✓':d>0?'Faltan '+d+'%':'Sobran '+(-d)+'%'};
+ $$('[data-ds]').forEach(b=>b.onclick=()=>{ds.mode=b.dataset.ds;$$('[data-ds]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(ds.mode==='porcentajes'&&!Object.keys(ds.pct||{}).length){ds.pct={};const n=mm.length;mm.forEach((m,i)=>ds.pct[m.id]=Math.floor(100/n)+(i<100%n?1:0))}drawPct(true)});
+ const add=$('#g-addm');if(add)add.onclick=()=>{mm.push({id:uuid(),name:''});drawMem();drawPct(true);const ins=$$('[data-mi]');ins[ins.length-1].focus()};
+ drawMem();drawPct(true);
+ function save(){const err=$('#g-err'),name=$('#g-name').value.trim();const fail=m=>{err.textContent=m;err.hidden=false};
+  if(!name)return fail('Ponle un nombre al grupo.');
+  const people=mm.map(m=>({...m,name:m.name.trim()}));
+  if(isNew){if(!people[0].name)return fail('Escribe tu nombre (la primera persona eres tú).');if(people.filter(p=>p.name).length<2)return fail('Agrega al menos otra persona.')}
+  const keep=people.filter(p=>p.name);
+  if(ds.mode==='porcentajes'){const s=keep.reduce((a,m)=>a+(+ds.pct[m.id]||0),0);if(Math.abs(100-s)>.01)return fail('Los porcentajes deben sumar 100%.');ds.pct=Object.fromEntries(keep.map(m=>[m.id,+ds.pct[m.id]||0]))}else ds={mode:'iguales'};
+  if(isNew){const id=uuid();enqueue({t:'rpc',fn:'create_split_group',args:{p_id:id,p_name:name,p_emoji:emoji,p_default:ds,p_members:keep.map((p,i)=>({id:p.id,name:p.name,me:i===0}))}});
+   D.groups.push({id,name,emoji,default_split:ds,invite_code:null,created_by:API.uid(),updated_at:new Date().toISOString()});
+   keep.forEach((p,i)=>D.members.push({id:p.id,group_id:id,user_id:i===0?API.uid():null,name:p.name,created_at:new Date(Date.now()+i).toISOString(),_local:true}));
+   saveLocal();closeSheet();go(id);toast('¡Grupo creado! Ahora invita a las demás personas desde la pestaña Grupo.',4500)}
+  else{enqueue({t:'patch',path:'split_groups?id=eq.'+g.id,body:{name,emoji,default_split:ds}});Object.assign(g,{name,emoji,default_split:ds});saveLocal();closeSheet();render();toast('Grupo actualizado.')}}}
+
+function openMember(g,m,used){openSheet(`<h3>${m?'Editar persona':'Agregar persona'}</h3>
+  <label class="f">Nombre<input class="t" id="m-name" maxlength="60" value="${esc(m?m.name:'')}" placeholder="Ej: Ana" autofocus></label>
+  ${m&&m.user_id?'<p class="help">Esta persona ya está conectada con su cuenta.</p>':''}
+  ${m&&!m.user_id&&!used?'<button type="button" class="btn danger" id="m-del">Quitar del grupo</button>':''}
+  ${m&&!m.user_id&&used?'<p class="help">No se puede quitar porque aparece en gastos del grupo.</p>':''}
+  <div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar</button></div>`,()=>{
+  const name=$('#m-name').value.trim();if(!name){toast('Escribe un nombre.');return}
+  if(m){enqueue({t:'patch',path:'split_members?id=eq.'+m.id,body:{name}});m.name=name}
+  else{const id=uuid();enqueue({t:'insert',table:'split_members',row:{id,group_id:g.id,name}});D.members.push({id,group_id:g.id,user_id:null,name,created_at:new Date().toISOString(),_local:true})}
+  saveLocal();closeSheet();render()});
+ const d=$('#m-del');if(d)d.onclick=()=>{enqueue({t:'delete',path:'split_members?id=eq.'+m.id});D.members=D.members.filter(x=>x.id!==m.id);saveLocal();closeSheet();render()}}
+
+// gasto: crear / editar
+function openExpense(e){const g=D.groups.find(x=>x.id===GID),mm=membersOf(g.id),me=meIn(g.id),ds=g.default_split||{mode:'iguales'};
+ const X=e?{title:e.title,amount:+e.amount,paid_by:e.paid_by,date:e.date,mode:e.mode||'iguales',shares:JSON.parse(JSON.stringify(e.shares||{}))}
+  :{title:'',amount:0,paid_by:(me||mm[0]).id,date:hoy(),mode:ds.mode==='porcentajes'?'porcentajes':'iguales',shares:ds.mode==='porcentajes'?{...(ds.pct||{})}:Object.fromEntries(mm.map(m=>[m.id,1]))};
+ const author=e&&e.created_by?D.members.find(m=>m.group_id===g.id&&m.user_id===e.created_by):null;
+ openSheet(`<h3>${e?'Editar gasto':'Nuevo gasto'}</h3>
+  <label class="f">¿Qué fue?<input class="t" id="x-t" maxlength="120" placeholder="Ej: Almuerzo en Minca" value="${esc(X.title)}" autofocus></label>
+  <label class="f">¿Cuánto costó?<input class="t" id="x-a" inputmode="decimal" placeholder="Ej: 120.000 o 120 mil" value="${X.amount?X.amount.toLocaleString('es-CO'):''}"><span class="help" id="x-ah"></span></label>
+  <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">¿Quién pagó?</span><div class="chips">${mm.map(m=>`<button type="button" class="chip" data-pb="${m.id}" aria-pressed="${m.id===X.paid_by}">${esc(m.name)}${me&&me.id===m.id?' (tú)':''}</button>`).join('')}</div></div>
+  <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">¿Cómo se divide?</span><div class="seg">${[['iguales','Iguales'],['porcentajes','%'],['montos','Montos'],['partes','Partes']].map(([k,l])=>`<button type="button" data-md="${k}" aria-pressed="${X.mode===k}">${l}</button>`).join('')}</div><p class="help" id="x-mh"></p>
+   <div class="card" style="padding:4px 12px" id="x-rows"></div><p class="stat" id="x-st"></p></div>
+  <label class="f">Fecha<input class="t" type="date" id="x-d" value="${X.date}" max="${hoy()}"></label>
+  ${author?`<p class="help">Anotado por ${esc(author.name)}</p>`:''}
+  <div class="row" style="flex-wrap:wrap">${e?'<button type="button" class="btn danger" id="x-del">Borrar</button>':''}<span style="flex:1"></span><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar</button></div>`,save);
+ const HELP={iguales:'Toca a una persona para sacarla de este gasto (por ejemplo, si no comió).',porcentajes:'Escribe el porcentaje de cada persona. Deben sumar 100%.',montos:'Escribe cuánto le toca exactamente a cada persona. Debe sumar el total.',partes:'Ejemplo: 2 partes para quien pidió doble, 1 para los demás.'};
+ const rows=()=>{$('#x-mh').textContent=HELP[X.mode];$('#x-rows').innerHTML=mm.map(m=>{const v=X.shares[m.id],nm=esc(m.name)+(me&&me.id===m.id?' <span class="mut">(tú)</span>':'');
+   if(X.mode==='iguales')return `<label class="mrow${v?'':' off'}"><input type="checkbox" data-m="${m.id}" ${v?'checked':''}><span class="mn">${nm}</span><b class="ms" data-s="${m.id}"></b></label>`;
+   if(X.mode==='porcentajes')return `<div class="mrow"><span class="mn">${nm}</span><span class="inp"><input inputmode="decimal" data-m="${m.id}" value="${v||v===0?v:''}" placeholder="0"><i>%</i></span><b class="ms" data-s="${m.id}"></b></div>`;
+   if(X.mode==='montos')return `<div class="mrow"><span class="mn">${nm}</span><span class="inp" style="width:140px"><i>$</i><input inputmode="decimal" data-m="${m.id}" value="${v?Math.round(v).toLocaleString('es-CO'):''}" placeholder="0"></span></div>`;
+   return `<div class="mrow"><span class="mn">${nm}</span><span class="step"><button type="button" data-d="-1" data-m="${m.id}" aria-label="Menos">−</button><b data-p="${m.id}">${v||0}</b><button type="button" data-d="1" data-m="${m.id}" aria-label="Más">+</button></span><b class="ms" data-s="${m.id}"></b></div>`}).join('');
+  $$('#x-rows input[type=checkbox]').forEach(c=>c.onchange=()=>{X.shares[c.dataset.m]=c.checked?1:0;c.closest('.mrow').classList.toggle('off',!c.checked);calc()});
+  $$('#x-rows .inp input').forEach(i=>i.oninput=()=>{X.shares[i.dataset.m]=X.mode==='montos'?parseMonto(i.value):(parseFloat(i.value.replace(',','.'))||0);calc()});
+  $$('#x-rows [data-d]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;X.shares[k]=Math.max(0,(+X.shares[k]||0)+(+b.dataset.d));$(`[data-p="${k}"]`).textContent=X.shares[k];calc()});calc()};
+ const status=()=>{const T=X.amount,v=Object.values(X.shares).map(Number);if(!T)return[false,'Escribe cuánto costó.'];
+  if(X.mode==='iguales'){const n=v.filter(Boolean).length;return n?[true,`Entre ${n} ${n===1?'persona':'personas'}`]:[false,'Elige al menos una persona.']}
+  if(X.mode==='porcentajes'){const s=v.reduce((a,b)=>a+(b||0),0),d=Math.round((100-s)*100)/100;return Math.abs(d)<.01?[true,'Suma 100% ✓']:[false,d>0?'Faltan '+d+'%':'Sobran '+(-d)+'%']}
+  if(X.mode==='montos'){const s=v.reduce((a,b)=>a+(b||0),0),d=Math.round(T-s);return Math.abs(d)<1?[true,'Cuadra con el total ✓']:[false,d>0?'Faltan '+fmt(d)+' por repartir':'Te pasaste por '+fmt(-d)]}
+  const s=v.reduce((a,b)=>a+(b||0),0);return s>0?[true,s+' partes en total']:[false,'Dale al menos una parte a alguien.']};
+ const calc=()=>{const s=X.mode==='porcentajes'?Object.fromEntries(Object.entries(X.shares).map(([k,p])=>[k,Math.round(X.amount*(+p||0)/100)])):shares({amount:X.amount,mode:X.mode,shares:X.shares});
+  $$('#x-rows [data-s]').forEach(b=>b.textContent=X.amount&&s[b.dataset.s]?fmt(s[b.dataset.s]):'—');const[ok,msg]=status();const st=$('#x-st');st.textContent=msg;st.className='stat '+(ok?'ok':'bad')};
+ $('#x-a').oninput=()=>{X.amount=parseMonto($('#x-a').value);$('#x-ah').textContent=X.amount?'= '+fmt(X.amount):'';calc()};
+ $('#x-ah').textContent=X.amount?'= '+fmt(X.amount):'';
+ $$('[data-pb]').forEach(b=>b.onclick=()=>{X.paid_by=b.dataset.pb;$$('[data-pb]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ $$('[data-md]').forEach(b=>b.onclick=()=>{const m=b.dataset.md;if(m===X.mode)return;X.mode=m;$$('[data-md]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const inc=mm.filter(p=>+X.shares[p.id]>0);const base=inc.length?inc:mm;
+  if(m==='iguales')X.shares=Object.fromEntries(mm.map(p=>[p.id,base.includes(p)?1:0]));
+  else if(m==='partes')X.shares=Object.fromEntries(mm.map(p=>[p.id,base.includes(p)?1:0]));
+  else if(m==='porcentajes'){if(ds.mode==='porcentajes'&&ds.pct)X.shares={...ds.pct};else{const n=base.length;X.shares=Object.fromEntries(mm.map(p=>[p.id,0]));base.forEach((p,i)=>X.shares[p.id]=Math.floor(10000/n)/100+(i===0?Math.round((100-Math.floor(10000/n)/100*n)*100)/100:0))}}
+  else{const s=shares({amount:X.amount,mode:'iguales',shares:Object.fromEntries(base.map(p=>[p.id,1]))});X.shares=Object.fromEntries(mm.map(p=>[p.id,s[p.id]||0]))}
+  rows()});
+ rows();
+ const del=$('#x-del');if(del)del.onclick=()=>confirmSheet('Borrar gasto','¿Borrar «'+(e.title||'Gasto')+'» de '+fmt(e.amount)+'? Se borra para todo el grupo.','Borrar',()=>{upsertExp({...e,deleted:true},e);toast('Gasto borrado.')});
+ function save(){X.title=$('#x-t').value.trim();X.date=$('#x-d').value||hoy();X.amount=parseMonto($('#x-a').value);
+  if(!X.title){toast('Escribe qué fue el gasto.');$('#x-t').focus();return}
+  const[ok,msg]=status();if(!ok){toast(msg);return}
+  const sh={};for(const m of mm){const v=+X.shares[m.id]||0;if(v>0)sh[m.id]=X.mode==='iguales'?1:v}
+  const row={id:e?e.id:uuid(),group_id:g.id,kind:'gasto',title:X.title,amount:X.amount,paid_by:X.paid_by,paid_to:null,date:X.date,mode:X.mode,shares:sh,deleted:false};
+  upsertExp(row,e);closeSheet();toast(e?'Gasto actualizado.':'Gasto anotado.')}}
+function upsertExp(row,old){const now=new Date().toISOString();const full=Object.assign({created_by:old?old.created_by:API.uid(),created_at:old?old.created_at:now},old||{},row,{updated_at:now});
+ const i=D.exp.findIndex(x=>x.id===row.id);if(i>=0)D.exp[i]=full;else D.exp.push(full);
+ const {created_at,updated_at,created_by,...send}=Object.assign({},full);if(!old)send.created_by=API.uid();
+ enqueue({t:'upsert',table:'split_expenses',row:send});closeSheet();render()}
+
+// pago entre personas
+function openPago(e,sug){const g=D.groups.find(x=>x.id===GID),mm=membersOf(g.id);
+ const P=e?{de:e.paid_by,para:e.paid_to,amount:+e.amount,date:e.date}:{de:sug?sug.de:(meIn(g.id)||mm[0]).id,para:sug?sug.para:(mm.find(m=>m.id!==(meIn(g.id)||mm[0]).id)||mm[0]).id,amount:sug?sug.monto:0,date:hoy()};
+ openSheet(`<h3>${e?'Pago entre ustedes':'Registrar un pago'}</h3><p class="help" style="margin-top:-6px">Anota aquí cuando alguien le transfiere plata a otra persona del grupo para saldar cuentas.</p>
+  <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">¿Quién pagó?</span><div class="chips">${mm.map(m=>`<button type="button" class="chip" data-de="${m.id}" aria-pressed="${m.id===P.de}">${esc(mname(g.id,m.id))}</button>`).join('')}</div></div>
+  <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">¿A quién?</span><div class="chips">${mm.map(m=>`<button type="button" class="chip" data-pa="${m.id}" aria-pressed="${m.id===P.para}">${esc(mname(g.id,m.id))}</button>`).join('')}</div></div>
+  <label class="f">¿Cuánto?<input class="t" id="p-a" inputmode="decimal" value="${P.amount?Math.round(P.amount).toLocaleString('es-CO'):''}" placeholder="Ej: 45.000"></label>
+  <label class="f">Fecha<input class="t" type="date" id="p-d" value="${P.date}" max="${hoy()}"></label>
+  <div class="row" style="flex-wrap:wrap">${e?'<button type="button" class="btn danger" id="p-del">Borrar</button>':''}<span style="flex:1"></span><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar pago</button></div>`,()=>{
+  const amount=parseMonto($('#p-a').value);if(!amount){toast('Escribe cuánto pagó.');return}if(P.de===P.para){toast('Quien paga y quien recibe deben ser personas distintas.');return}
+  upsertExp({id:e?e.id:uuid(),group_id:g.id,kind:'pago',title:'Pago',amount,paid_by:P.de,paid_to:P.para,date:$('#p-d').value||hoy(),mode:null,shares:{},deleted:false},e);toast('Pago registrado.')});
+ $$('[data-de]').forEach(b=>b.onclick=()=>{P.de=b.dataset.de;$$('[data-de]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ $$('[data-pa]').forEach(b=>b.onclick=()=>{P.para=b.dataset.pa;$$('[data-pa]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ const d=$('#p-del');if(d)d.onclick=()=>{upsertExp({...e,deleted:true},e);toast('Pago borrado.')}}
+
+// ---------- invitaciones ----------
+async function handleJoin(){const h=new URLSearchParams(location.hash.slice(1)),code=h.get('unirse');if(!code)return false;
+ if(!navigator.onLine){toast('Necesitas internet para unirte al grupo.');return true}
+ let pv;try{pv=await(await API.api('rpc/split_group_preview',{method:'POST',body:JSON.stringify({p_code:code})})).json()}catch(_){toast('No pude abrir la invitación. Intenta de nuevo.');return true}
+ if(!pv){toast('Esta invitación no existe o ya no es válida.');history.replaceState(null,'',location.pathname);return true}
+ if(pv.already){await sync();go(pv.id);return true}
+ const free=pv.members.filter(m=>!m.claimed);let pick=free.length?free[0].id:null;
+ openSheet(`<h3>${esc(pv.emoji)} ${esc(pv.name)}</h3><p style="margin:0">Te invitaron a llevar las cuentas de este grupo. Solo verás este grupo; tus finanzas personales siguen siendo privadas.</p>
+  ${free.length?`<div style="display:grid;gap:6px"><span class="help" style="font-weight:600">¿Quién eres?</span><div class="chips">${free.map(m=>`<button type="button" class="chip" data-j="${m.id}" aria-pressed="${m.id===pick}">${esc(m.name)}</button>`).join('')}<button type="button" class="chip" data-j="" aria-pressed="false">No estoy en la lista</button></div></div>`:''}
+  <label class="f" id="j-nw" ${free.length?'hidden':''}>Tu nombre<input class="t" id="j-name" maxlength="60" placeholder="Ej: Ana"></label>
+  <div class="row end"><button type="button" class="btn ghost" data-close>Ahora no</button><button class="btn">Unirme</button></div>`,async()=>{
+  const name=$('#j-name')?$('#j-name').value.trim():'';if(!pick&&!name){toast('Escribe tu nombre.');return}
+  try{const gid=await(await API.api('rpc/join_split_group',{method:'POST',body:JSON.stringify({p_code:code,p_member:pick,p_name:name||null})})).json();
+   closeSheet();history.replaceState(null,'',location.pathname);await sync();go(gid);toast('¡Listo! Ya estás en el grupo. Anota lo que pagues con + Gasto.',4500)}catch(_){toast('No pude unirte. Intenta de nuevo.')}});
+ $$('[data-j]').forEach(b=>b.onclick=()=>{pick=b.dataset.j||null;$$('[data-j]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#j-nw').hidden=!!pick});
+ return true}
+
+// ---------- arranque ----------
+(async()=>{await API.ready;loadLocal();route();setPill();
+ const joining=await handleJoin();await sync();if(!joining)route();
+ setInterval(()=>{if(document.visibilityState==='visible')sync()},20000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+ addEventListener('online',sync);addEventListener('offline',setPill)})();
+</script>
+</body>
+</html>
