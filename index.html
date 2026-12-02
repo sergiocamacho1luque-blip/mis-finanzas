@@ -73,6 +73,7 @@ h2:first-child{margin-top:4px}
 #upd span{flex:1 1 auto;min-width:0}
 #upd-go{flex:none;white-space:nowrap;border:0;border-radius:10px;background:#ff4fa7;color:#fff;font-weight:800;min-height:40px;padding:0 14px;font-size:15px}
 #upd[hidden]{display:none}
+#apps .ap-out{margin-top:22px;padding-top:16px;border-top:1px solid #ffffff22;display:grid;gap:8px;justify-items:center;text-align:center}#apps .ap-out small{opacity:.7;font-size:13px;overflow-wrap:anywhere}#apps .ap-out button{min-height:44px;padding:0 22px;border-radius:999px;border:1px solid #ffffff55;background:none;color:#eef6f8;font-weight:700;font-size:15px}
 #apps{position:fixed;inset:0;z-index:45;background:var(--head);color:#eef6f8;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(28px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 .ap-in{max-width:520px;margin:0 auto;display:grid;gap:12px}
 .ap-logo{width:76px;height:76px;border-radius:20px;box-shadow:0 10px 26px #0006;margin:0 0 4px}
@@ -257,6 +258,7 @@ body.oculto input:focus{filter:none}
   <a class="ap-c" href="#inicio"><span class="ap-i">💼</span><span class="ap-t"><b>Finanzas personales</b><small>Tus gastos, ingresos, deudas y ahorros</small></span><i aria-hidden="true">›</i></a>
   <a class="ap-c" href="split.html"><span class="ap-i">🤝</span><span class="ap-t"><b>Finanzas compartidas</b><small>Divide gastos con amigos, pareja o roomies y mira quién le debe a quién</small></span><i aria-hidden="true">›</i></a>
   <a class="ap-c" href="viajes.html"><span class="ap-i">🧳</span><span class="ap-t"><b>Presupuesto de viaje</b><small>Ponle un tope a tu viaje y lleva la cuenta mientras viajas</small></span><i aria-hidden="true">›</i></a>
+  <div class="ap-out"><small id="ap-who"></small><button type="button" id="ap-out">Cerrar sesión</button></div>
  </div>
 </div>
 <script>(function(){var a=document.getElementById('apps');function s(){var h=location.hash;a.hidden=!(h===''||h==='#'||h==='#apps');document.documentElement.style.overflow=a.hidden?'':'hidden'}s();addEventListener('hashchange',s)})();</script>
@@ -1508,7 +1510,8 @@ claude.use('db').then(d=>{db=d;if(!d){clearTimeout(timer);banner('Inicia sesión
 const $=s=>document.querySelector(s);
 $('#syncpill').onclick=()=>{window.FIN_SYNC&&FIN_SYNC.now()};
 $('#acc-now').onclick=()=>{FIN_SYNC.now();};
-$('#acc-out').onclick=()=>{const n=FIN_SYNC.status().t;if(/por subir|pendientes/.test(n)){const b=$('#acc-out');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tienes datos sin subir. Toca otra vez para salir igual';return}}FIN_SYNC.logout()};
+const doOut=b=>{const n=FIN_SYNC.status().t;if(/por subir|pendientes/.test(n)&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tienes datos sin subir. Toca otra vez para salir igual';return}if(b.dataset.c!=='2'&&b.dataset.c!=='1'){b.dataset.c='2';b.textContent='¿Seguro? Toca otra vez para cerrar sesión';setTimeout(()=>{if(b.isConnected&&b.dataset.c==='2'){b.dataset.c='';b.textContent='Cerrar sesión'}},5000);return}FIN_SYNC.logout()};
+$('#acc-out').onclick=()=>doOut($('#acc-out'));$('#ap-out').onclick=()=>doOut($('#ap-out'));{const e=FIN_SYNC.email&&FIN_SYNC.email();if(e)$('#ap-who').textContent='Entraste como '+e}
 if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(reg=>{
  const show=w=>{if(!w)return;$('#upd').hidden=false;$('#upd-go').onclick=()=>{w.postMessage('skip')}};
  if(reg.waiting&&navigator.serviceWorker.controller)show(reg.waiting);
