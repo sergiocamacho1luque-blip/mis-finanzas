@@ -462,6 +462,64 @@ const DEFCATS=[
 {id:'rend',tipo:'ingreso',nombre:'Intereses y rendimientos',color:'#2e9e5b',kw:'rendimientos,intereses,cdt',subs:[]},
 {id:'otros_i',tipo:'ingreso',nombre:'Otros ingresos',color:'#7d8b92',kw:'',subs:[]}];
 let CATS=DEFCATS,CG=[],CI=[];
+// Vocabulario para reconocer lo que dices (v2). Se agrega a tus categorías guardadas sin borrar nada tuyo.
+const KWV=2;
+const KW_ADD=[
+ ['comida','super',null,'mercado,mercadito,supermercado,surtimax,surtifruver,ara,d1,dollarcity,colsubsidio,plaza de mercado,frutas,verduras,carne,carniceria,pollo crudo,huevos,leche,viveres,granos'],
+ ['comida','rest',null,'almuerzo,almorce,almorcé,comida,comi,comí,cena,cene,cené,desayuno,desayune,desayuné,ejecutivo,corrientazo,bandeja,arepa,arepas,empanada,empanadas,frisby,kfc,mcdonalds,el corral,crepes,wok,asado,parrilla,pollo asado,restaurante,almuerzo ejecutivo,brunch'],
+ ['comida','domi',null,'rappi,domicilio,domicilios,ifood,didi food,merqueo,pedido,pedi,pedí'],
+ ['comida','cafe',null,'cafe,café,tinto,capuchino,latte,gaseosa,jugo,agua,chocolatina,dulce,dulces,galletas,mecato,postre,helado,pan,panaderia,croissant,snack,onces'],
+ ['comida',{name:'box'},null,'box,batido,batidos,proteina,proteína,whey,suplemento,suplementos,creatina,shake'],
+ ['transporte','gas',null,'gasolina,tanqueo,tanquear,tanquee,tanqueé,tanqueada,combustible,acpm,gas vehicular,estacion de servicio,terpel,primax,texaco,biomax'],
+ ['transporte','apps',null,'taxi,uber,didi,indriver,indrive,picap,cabify,beat,carrera'],
+ ['transporte','publico',null,'bus,buseta,transmilenio,sitp,metro,metrocable,tranvia,mio,pasaje,pasajes,tullave,recarga tullave,colectivo,flota,intermunicipal'],
+ ['transporte','parq',null,'parqueadero,parqueo,peaje,peajes,estacionamiento'],
+ ['transporte','veh',null,'moto,carro,taller,mecanico,mecánico,aceite,cambio de aceite,llanta,llantas,lavada,lavadero,soat,tecnomecanica,tecnomecánica,repuesto,repuestos,revision,revisión,casco,bateria,batería,frenos,cadena'],
+ ['hogar','arriendo',null,'arriendo,alquiler,canon'],
+ ['hogar','aseo',null,'aseo,detergente,jabon,jabón,limpieza,suavizante,papel higienico,papel higiénico,escoba,trapero,lavaloza'],
+ ['hogar',{name:'herramientas'},null,'herramienta,herramientas,pelacables,disco de corte,discos de corte,taladro,destornillador,martillo,tornillos,chazos,pulidora,broca,brocas,cinta,silicona'],
+ ['servicios','luz',null,'luz,energia,energía,enel,epm,codensa,factura de la luz,recibo de la luz'],
+ ['servicios','agua',null,'agua,acueducto,factura del agua,recibo del agua'],
+ ['servicios','gasd',null,'gas natural,vanti,recibo del gas,factura del gas'],
+ ['servicios','net',null,'internet,wifi,television,televisión,cable,etb,une,directv'],
+ ['servicios','cel',null,'plan,plan de celular,recarga,celular,claro,movistar,tigo,wom,factura del celular,minutos,datos'],
+ ['salud','med',null,'farmacia,drogueria,droguería,medicina,medicamento,medicamentos,pastillas,cruz verde,la rebaja,farmatodo,vitaminas'],
+ ['salud','citas',null,'medico,médico,cita,cita medica,eps,examen,examenes,odontologo,odontólogo,laboratorio,consulta,prepagada,fisioterapia,terapia,psicologo,psicólogo,optometra'],
+ ['salud','gym',null,'gimnasio,gym,smartfit,bodytech,deporte,futbol,fútbol,bici,crossfit,entrenamiento,entreno,clase de,mensualidad del gym,escalada,kitesurf,surf,parapente,torrentismo,rafting'],
+ ['salud','cuidado',null,'peluqueria,peluquería,barberia,barbería,corte de pelo,cremas,perfume,manicure,afeitada,shampoo,bloqueador'],
+ ['ocio','bar',null,'cerveza,cervezas,pola,polas,bar,rumba,trago,tragos,discoteca,guaro,aguardiente,ron,whisky,coctel,cóctel'],
+ ['ocio','eventos',null,'cine,concierto,teatro,evento,boleta,boletas,festival,partido,estadio'],
+ ['compras','ropa',null,'ropa,zapatos,tenis,camisa,camiseta,pantalon,pantalón,chaqueta,zara,falabella,medias,gorra,vestido'],
+ ['compras','tec',null,'audifonos,audífonos,cargador,cable usb,celular nuevo,tablet,ktronix,alkosto,mouse,teclado,memoria'],
+ ['compras','regalos',null,'regalo,regalos,detalle,cumpleaños,cumpleanos,flores'],
+ ['compras','online',null,'amazon,mercadolibre,mercado libre,temu,shein,aliexpress,linio'],
+ ['viajes','vuelos',null,'vuelo,vuelos,tiquete,tiquetes,avion,avión,avianca,latam,wingo,clic,jetsmart,terminal,expreso,bus intermunicipal'],
+ ['viajes','aloj',null,'hotel,hostal,airbnb,booking,glamping,cabaña,cabana,hospedaje,noche de hotel'],
+ ['viajes','tours',null,'tour,entrada,museo,excursion,excursión,parque,buceo,snorkel,guia,guía'],
+ ['finanzas','manejo',null,'cuota de manejo,manejo de la tarjeta'],
+ ['finanzas','comis',null,'comision,comisión,4x1000,cuatro por mil,gmf,retiro cajero,costo de transferencia'],
+ ['finanzas','intereses','Intereses y avances','intereses,interes,interés,avance,avance en efectivo,mora,intereses de mora,intereses de la tarjeta'],
+ ['finanzas','imp',null,'impuesto,impuestos,predial,dian,renta,vehicular,declaracion de renta'],
+ ['finanzas','seg',null,'seguro,seguros,poliza,póliza'],
+ ['familia','fam',null,'mama,mamá,papa,papá,hermano,hermana,hijo,hija,abuela,abuelo,tio,tía,tia,primo,prima,sobrino,sobrina'],
+ ['familia','mascotas',null,'veterinario,veterinaria,perro,gato,concentrado,mascota,vacuna,guarderia canina,peluqueria canina'],
+ ['familia','prestamos','Préstamos a otros','le preste,le presté,preste,presté,prestamo a,préstamo a,le di prestado'],
+ ['salario',null,null,'salario,sueldo,nomina,nómina,quincena,prima de servicios,cesantias,cesantías'],
+ ['rentas',null,null,'renta,rentas,arriendo,arriendos,arrendatario,inquilino,canon,alquiler'],
+ ['ventas',null,null,'venta,ventas,vendi,vendí'],
+ ['extra',null,null,'proyecto,cliente,freelance,trabajo,honorarios,factura,cuenta de cobro,video,fotos,fotografia,fotografía,grabacion,grabación,produccion,producción,contenido'],
+ ['reembolsos',null,null,'reembolso,devolucion,devolución,me devolvieron,me devolvio,me devolvió,me reembolsaron,reintegro,me reintegraron,me pago lo que me debia,me pagó lo que me debía'],
+ ['regalos_i',null,null,'me regalaron,regalo,prima,bono,aguinaldo'],
+ ['rend',null,null,'rendimientos,intereses ganados,cdt,dividendos'],
+];
+function mergeKw(list){const L=JSON.parse(JSON.stringify(list||[]));const nm=x=>norm(String(x||'')).trim();
+ const uni=(a,b)=>{const out=String(a||'').split(',').map(x=>x.trim()).filter(Boolean);const seen=new Set(out.map(nm));for(const k of String(b).split(',').map(x=>x.trim()).filter(Boolean))if(!seen.has(nm(k))){out.push(k);seen.add(nm(k))}return out.join(',')};
+ for(const[cid,sid,sname,kw]of KW_ADD){const c=L.find(x=>x.id===cid);if(!c)continue;
+  if(sid===null){c.kw=uni(c.kw,kw);continue}c.subs=c.subs||[];
+  let sb=typeof sid==='object'?c.subs.find(x=>nm(x.nombre)===sid.name):c.subs.find(x=>x.id===sid);
+  if(!sb&&typeof sid!=='object'&&sname){sb={id:sid,nombre:sname,kw:''};c.subs.push(sb)}
+  if(sb)sb.kw=uni(sb.kw,kw)}
+ return L}
 function buildCats(){CG=CATS.filter(c=>c.tipo==='gasto').map(c=>[c.id,c.nombre,c.color]);CI=CATS.filter(c=>c.tipo==='ingreso').map(c=>[c.id,c.nombre,c.color])}buildCats();
 const subName=(cid,sid)=>{const c=CATS.find(x=>x.id===cid);const s=c&&(c.subs||[]).find(x=>x.id===sid);return s?s.nombre:''};
 const esr=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -496,7 +554,7 @@ function toast(msg,undo){const t=$('#toast');t.textContent='';const s=document.c
 function banner(txt){const b=$('#banner');b.hidden=!txt;b.textContent=txt||''}
 
 // ---------- cálculos ----------
-function sums(list){let i=0,g=0,p=0;for(const m of list){if(m.tipo==='bolsillo')continue;if(m.tipo==='ingreso')i+=m.monto;else if(m.tipo==='pago')p+=m.monto;else g+=m.monto}return{i,g,p}}
+function sums(list){let i=0,g=0,p=0;for(const m of list){if(m.tipo==='bolsillo'||m.tipo==='transfer')continue;if(m.tipo==='ingreso')i+=m.monto;else if(m.tipo==='pago')p+=m.monto;else g+=m.monto}return{i,g,p}}
 function inRange(a,b){return S.movs.filter(m=>m.fecha>=a&&m.fecha<b)}
 function deudaSaldo(d){let s=+d.saldo||0;const b=d.baseTs||0;for(const m of S.movs){if((m.creado||0)<=b)continue;
  if(m.tipo==='gasto'&&d.cuenta&&m.cuenta===d.cuenta)s+=m.monto;if(m.tipo==='pago'&&m.deuda===d.id)s-=m.monto}return Math.max(0,s)}
@@ -516,15 +574,15 @@ function simular(e,B,o={}){const ds=snap(),sch=[];if(!ds.length)return{meses:0,i
 function mesesTxt(n){if(n===null)return 'Nunca, con este aporte';if(!n)return 'Sin deudas';const d=new Date();d.setMonth(d.getMonth()+n);return n+(n===1?' mes':' meses')+' · '+d.toLocaleDateString('es-CO',{month:'short',year:'numeric'})}
 
 function faltan(m){const f=[];if(m.tipo==='bolsillo'){if(!m.bolsillo||!S.bolsillos.some(b=>b.id===m.bolsillo))f.push('bolsillo');if(m.accion==='retiro'&&(m.prestado===null||m.prestado===undefined))f.push('prestado');return f}
- if(!m.desdeBolsillo&&(!m.cuenta||!S.cuentas.some(c=>c.id===m.cuenta)))f.push('cuenta');if((m.tipo==='gasto'||m.tipo==='ingreso')&&(!m.cat||!CATS.some(c=>c.id===m.cat)))f.push('cat');
+ if(!m.desdeBolsillo&&(!m.cuenta||!S.cuentas.some(c=>c.id===m.cuenta)))f.push('cuenta');if(m.tipo==='transfer'){if(!m.destino||!S.cuentas.some(c=>c.id===m.destino))f.push('destino');return f}if((m.tipo==='gasto'||m.tipo==='ingreso')&&(!m.cat||!CATS.some(c=>c.id===m.cat)))f.push('cat');
  if(m.tipo==='pago'&&(!m.deuda||!S.deudas.some(d=>d.id===m.deuda)))f.push('deuda');return f}
-const FL={cuenta:'cuenta',cat:'categoría',deuda:'deuda',bolsillo:'bolsillo',prestado:'si es prestada'};
+const FL={destino:'cuenta de destino',cuenta:'cuenta',cat:'categoría',deuda:'deuda',bolsillo:'bolsillo',prestado:'si es prestada'};
 function movTitle(m){if(m.tipo==='bolsillo')return(m.accion==='retiro'?'Sacaste':m.accion==='devolucion'?'Devolviste':'Metiste')+' $'+fmtN(m.monto)+(m.bolsillo?(m.accion==='aporte'?' al bolsillo ':m.accion==='retiro'?' del bolsillo ':' al bolsillo ')+bolName(m.bolsillo):' (bolsillo por identificar)');
- return({gasto:'Gasto',ingreso:'Ingreso',pago:'Pago'}[m.tipo]||'Movimiento')+' de $'+fmtN(m.monto)+(m.nota?' · '+m.nota:'')}
+ return({gasto:'Gasto',ingreso:'Ingreso',pago:'Pago',transfer:'Movimiento entre cuentas'}[m.tipo]||'Movimiento')+' de $'+fmtN(m.monto)+(m.nota?' · '+m.nota:'')}
 function renderPend(){const L=sorted().map(m=>[m,faltan(m)]).filter(x=>x[1].length);const box=$('#i-pend');
  if(!L.length){box.innerHTML='';return}
  box.innerHTML=`<h2 style="color:var(--red)">Por identificar (${L.length})</h2><p class="hint" style="margin-top:-4px">Me faltan datos de estos movimientos. Elige y toca Guardar.</p><div style="display:grid;gap:10px">`+L.slice(0,PX?20:2).map(([m,f])=>{
-  const sel=k=>{if(k==='cuenta')return `<label>${m.tipo==='ingreso'?'¿A qué cuenta llegó?':m.tipo==='pago'?'¿Desde qué cuenta pagaste?':'¿De dónde salió?'}<select data-k="cuenta"><option value="">— Elige —</option>${accOpts('')}</select></label>`;
+  const sel=k=>{if(k==='destino')return `<label>¿A qué cuenta llegó?<select data-k="destino"><option value="">— Elige —</option>${accOpts('')}</select></label>`;if(k==='cuenta')return `<label>${m.tipo==='ingreso'?'¿A qué cuenta llegó?':m.tipo==='pago'?'¿Desde qué cuenta pagaste?':m.tipo==='transfer'?'¿De qué cuenta salió?':'¿De dónde salió?'}<select data-k="cuenta"><option value="">— Elige —</option>${accOpts('')}</select></label>`;
    if(k==='cat')return `<label>¿Qué categoría?<select data-k="cat"><option value="">— Elige —</option>${(m.tipo==='ingreso'?CI:CG).map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}</select></label>`;
    if(k==='deuda')return `<label>¿A qué deuda?<select data-k="deuda"><option value="">— Elige —</option>${S.deudas.map(d=>`<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('')}</select></label>`;
    if(k==='bolsillo')return `<label>¿Qué bolsillo?<select data-k="bolsillo"><option value="">— Elige —</option>${S.bolsillos.map(b=>`<option value="${esc(b.id)}">${esc(b.nombre)}${b.cuenta?' · '+esc(accName(b.cuenta)):''}</option>`).join('')}</select></label>`;
@@ -572,7 +630,8 @@ function alerts(){const A=[];const mk=thisMonth();const mes=S.movs.filter(m=>mon
 // ---------- render ----------
 const MODO={minimo:'Pago mínimo',plazo:'Abono · reducción de plazo',cuota:'Abono · reducción de cuota'};
 const MODOSEL={minimo:'Pago mínimo (por la app)',plazo:'Abono · reducción de plazo (recomendado · en oficina física)',cuota:'Abono · reducción de cuota'};
-function mvRow(m,id){if(m.tipo==='bolsillo'){const bn=bolName(m.bolsillo),lab=m.accion==='retiro'?(m.prestado?'Préstamo de ':'Retiro de ')+bn:m.accion==='devolucion'?'Devolución a '+bn:'Aporte a '+bn,col=m.accion==='retiro'?(m.prestado?'#c81e1e':'#7d8b92'):'#2e9e5b';
+function mvRow(m,id){if(m.tipo==='transfer'){const fl=faltan(m),lab='Entre mis cuentas';return `<button type="button" class="mv${fl.length?' miss':''}" data-id="${esc(id)}"><span class="dot" style="background:#4a5a66"></span><span><b>${esc(m.nota||lab)}</b>${fl.length?`<small class="miss">Por identificar: ${esc(fl.map(k=>FL[k]).join(', '))}</small>`:`<small>${esc(accName(m.cuenta)||'¿?')} → ${esc(accName(m.destino)||'¿?')}</small>`}</span><span class="amt" style="color:var(--mute)">↔ $${fmtN(m.monto)}</span></button>`}
+ if(m.tipo==='bolsillo'){const bn=bolName(m.bolsillo),lab=m.accion==='retiro'?(m.prestado?'Préstamo de ':'Retiro de ')+bn:m.accion==='devolucion'?'Devolución a '+bn:'Aporte a '+bn,col=m.accion==='retiro'?(m.prestado?'#c81e1e':'#7d8b92'):'#2e9e5b';
   const fl=faltan(m);return `<button type="button" class="mv${fl.length?' miss':''}" data-id="${esc(id)}"><span class="dot" style="background:${col}"></span><span><b>${m.prueba?'<span class="tag" style="background:var(--brown);margin:0 6px 0 0">PRUEBA</span>':''}${esc(m.nota||lab)}</b>${fl.length?`<small class="miss">Por identificar: ${esc(fl.map(k=>FL[k]).join(', '))}</small>`:`<small>${esc(lab)}${m.cuenta?' · '+esc(accName(m.cuenta)):''}</small>`}</span><span class="amt" style="color:${col}">${m.accion==='retiro'?'↓':'↑'} $${fmtN(m.monto)}</span></button>`}
  const c=m.tipo==='pago'?['pago',(MODO[m.modo]||'Pago')+' · '+debtName(m.deuda),m.modo==='cuota'?'#d9822b':m.modo==='plazo'?'#2e9e5b':'#a8551b']:catOf(m.cat);const acc=accName(m.cuenta);
  const cls=m.tipo==='ingreso'?'in':m.tipo==='pago'?'pg':'';const sign=m.tipo==='ingreso'?'+':'−';
@@ -759,7 +818,7 @@ function renderAjustes(){renderFuentes();{const ci=$('#c-ini');if(ci&&document.a
    return `<div class="acc"><span style="flex:1"><b>${esc(c.nombre)}</b>${sub?`<small>${esc(sub)}</small>`:''}${ex?`<small>${esc(ex)}</small>`:''}${barH}</span><button type="button" class="lnk" data-ac="${esc(c.id)}">Editar</button></div>`}).join('')+'</div>'}).join(''):'<p class="empty">Aún no tienes medios de pago. Agrega tus tarjetas, cuentas y billeteras.</p>';
  $$('[data-ac]').forEach(b=>b.onclick=()=>openCuenta(S.cuentas.find(c=>c.id===b.dataset.ac)))}
 function cardDebt(cid){return S.deudas.find(d=>d.cuenta===cid&&(d.clase||'tarjeta')==='tarjeta')}
-function cuentaSaldo(c){if(c.saldoBase===undefined||c.saldoBase===null||c.saldoBase==='')return null;let s=+c.saldoBase;for(const m of S.movs){const mc=m.tipo==='bolsillo'?(m.cuenta||(S.bolsillos.find(b=>b.id===m.bolsillo)||{}).cuenta):m.cuenta;if(mc!==c.id||(m.creado||0)<=(c.baseTs||0))continue;s+=m.tipo==='bolsillo'?(m.accion==='retiro'?m.monto:-m.monto):m.tipo==='ingreso'?m.monto:-m.monto}return s}
+function cuentaSaldo(c){if(c.saldoBase===undefined||c.saldoBase===null||c.saldoBase==='')return null;let s=+c.saldoBase;for(const m of S.movs){if(m.tipo==='transfer'){if((m.creado||0)<=(c.baseTs||0))continue;if(m.cuenta===c.id)s-=m.monto;if(m.destino===c.id)s+=m.monto;continue}const mc=m.tipo==='bolsillo'?(m.cuenta||(S.bolsillos.find(b=>b.id===m.bolsillo)||{}).cuenta):m.cuenta;if(mc!==c.id||(m.creado||0)<=(c.baseTs||0))continue;s+=m.tipo==='bolsillo'?(m.accion==='retiro'?m.monto:-m.monto):m.tipo==='ingreso'?m.monto:-m.monto}return s}
 const bolName=id=>{const b=S.bolsillos.find(x=>x.id===id);return b?b.nombre:'bolsillo'};
 const bMovs=b=>S.movs.filter(m=>m.tipo==='bolsillo'&&m.bolsillo===b.id);
 function bSaldo(b){let s=+b.saldoBase||0;for(const m of bMovs(b))if((m.creado||0)>(b.baseTs||0))s+=m.accion==='retiro'?-m.monto:m.monto;return s}
@@ -898,7 +957,7 @@ function openCat(c,tipo){F={kind:'cat',old:c||null,tipo:c?c.tipo:tipo};const sub
  const bindDel=()=>$$('#fc-subs [data-sdel]').forEach(b=>b.onclick=()=>b.closest('[data-si]').remove());bindDel();
  $('#fc-add').onclick=()=>{$('#fc-subs').insertAdjacentHTML('beforeend',subRow({id:'s'+Date.now().toString(36),nombre:'',kw:''}));bindDel();const ins=$$('#fc-subs .fc-sn');ins[ins.length-1].focus()};
  if(c&&$('#f-del'))$('#f-del').onclick=async()=>{closeSheet();const prev=CATS;await saveCats(CATS.filter(x=>x.id!==c.id));toast('Categoría eliminada. Sus movimientos quedan por identificar.',()=>saveCats(prev))}}
-async function saveCats(list){CATS=list;buildCats();renderAll();if(!db)return;try{await db.doc('config/categorias').set({lista:list})}catch(_){toast('No se pudo guardar la categoría.')}}
+async function saveCats(list){CATS=list;buildCats();renderAll();if(!db)return;try{await db.doc('config/categorias').set({lista:list,kwv:KWV})}catch(_){toast('No se pudo guardar la categoría.')}}
 function fxPrecio(f,y){const ks=Object.keys(f.precios||{}).map(Number).filter(k=>+f.precios[k]>0).sort((a,b)=>a-b);if(f.precios&&+f.precios[y]>0)return{v:+f.precios[y],y,carried:false};
  const prev=ks.filter(k=>k<y).pop();return prev?{v:+f.precios[prev],y:prev,carried:true}:{v:0,y:null,carried:false}}
 function fxActivo(f,y){const a=f.inicio?+f.inicio.slice(0,4):0,b=f.fin?+f.fin.slice(0,4):9999;return y>=a&&y<=b}
@@ -1055,7 +1114,7 @@ sform.addEventListener('input',e=>{if(e.target.dataset.money!==undefined){const 
 const accOpts=(sel,only)=>Object.keys(AT).filter(t=>!only||t===only).map(t=>{const L=S.cuentas.filter(c=>(c.tipo||'otro')===t);if(!L.length)return '';const o=L.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.nombre)}${c.ult4?' ••'+esc(c.ult4):''}</option>`).join('');return only?o:`<optgroup label="${esc(ATP[t])}">${o}</optgroup>`}).join('');
 function openMov(m={}){if(m.tipo==='bolsillo')return openBMov(m);const id=m.id||null;F={kind:'mov',id,blkMode:m.blk||'',forceId:m.forceId||'',tipo:m.tipo||'gasto',creado:m.creado,prueba:!!m.prueba,expira:m.expira||0,sub:m.sub||'',modoSet:!!m.modo,rec:m.rec||null,keep:Object.fromEntries(['fijo','recordatorio','recKey'].filter(k=>m[k]).map(k=>[k,m[k]]))};
  openSheet(`<h3>${id?'Editar movimiento':'¿Lo anoto así?'}${F.prueba?' <span class="tag" style="background:var(--brown)">PRUEBA</span>':''}</h3>
- <div class="seg" id="f-tipo">${[['gasto','Gasto'],['ingreso','Ingreso'],['pago','Pago a deuda']].map(([v,l])=>`<button type="button" data-t="${v}">${l}</button>`).join('')}</div>
+ <div class="seg" id="f-tipo" style="flex-wrap:wrap">${[['gasto','Gasto'],['ingreso','Ingreso'],['pago','Pago a deuda'],['transfer','Entre cuentas']].map(([v,l])=>`<button type="button" data-t="${v}">${l}</button>`).join('')}</div>
  <label>Monto<input id="f-monto" data-money inputmode="numeric" value="${m.monto?'$'+fmtI(m.monto):''}" ${m.monto?'':'autofocus'} required></label>
  <div id="l-cat"><p class="flab">Categoría <span id="cp-h" style="color:var(--red)"></span></p><div class="cpick" id="f-cp"></div><select id="f-cat" hidden></select></div>
  <div id="l-sub"><p class="flab">Subcategoría (opcional)</p><div class="chips wrap" id="f-sp"></div><select id="f-sub" hidden></select></div>
@@ -1065,6 +1124,8 @@ function openMov(m={}){if(m.tipo==='bolsillo')return openBMov(m);const id=m.id||
  <p class="hint" id="f-split" hidden></p>
  <div id="f-blk" hidden class="card" style="background:var(--bg);display:grid;gap:8px"></div>
  <label id="l-acc"><span id="t-acc"></span><select id="f-acc"><option value="">— Por identificar —</option>${accOpts(m.cuenta)}</select></label>
+ <label id="l-dst" hidden>¿A qué cuenta llegó?<select id="f-dst"><option value="">— Por identificar —</option>${accOpts(m.destino)}</select></label>
+ <p class="hint" id="h-dst" hidden>No cuenta como gasto ni como ingreso: solo mueve la plata de una cuenta a otra (por ejemplo, de Bancolombia a Nequi, o sacar del cajero a efectivo).</p>
  <div class="f2"><label>Nota<input id="f-nota" value="${esc(m.nota||'')}"></label><label>Fecha<input type="date" id="f-fecha" value="${esc(m.fecha||today())}"></label></div>
  <div class="row">${id?'<button type="button" class="del" id="f-del">Eliminar</button>':''}<button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Guardar</button></div>`);
  if(!m.modo&&F.tipo==='pago')autoModo();
@@ -1073,8 +1134,8 @@ function openMov(m={}){if(m.tipo==='bolsillo')return openBMov(m);const id=m.id||
 function setTipo(t,cat){F.tipo=t;$$('#f-tipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
  const opts=t==='ingreso'?CI:CG;const sel=$('#f-cat');const cur=cat!==undefined?cat:sel.value;sel.innerHTML='<option value="">— Por identificar —</option>'+opts.map(c=>`<option value="${c[0]}"${c[0]===cur?' selected':''}>${c[1]}</option>`).join('');
  fillSub();sel.onchange=()=>{F.sub='';fillSub()};
- $('#l-cat').hidden=t==='pago';$('#l-deu').hidden=t!=='pago';$('#l-modo').hidden=t!=='pago';if(t==='pago'&&!F.id&&!F.modoSet)autoModo();splitHint();blkUp();
- $('#t-acc').textContent=t==='ingreso'?'¿A qué cuenta llegó?':t==='pago'?'¿Desde qué cuenta pagaste?':'¿De qué cuenta salió?';missAcc()}
+ $('#l-cat').hidden=t==='pago'||t==='transfer';$('#l-deu').hidden=t!=='pago';$('#l-modo').hidden=t!=='pago';{const tr=t==='transfer';$('#l-dst').hidden=!tr;$('#h-dst').hidden=!tr;if(tr){$('#l-sub').hidden=true;$('#l-fu').hidden=true}}if(t==='pago'&&!F.id&&!F.modoSet)autoModo();splitHint();blkUp();
+ $('#t-acc').textContent=t==='ingreso'?'¿A qué cuenta llegó?':t==='pago'?'¿Desde qué cuenta pagaste?':t==='transfer'?'¿De qué cuenta sale?':'¿De qué cuenta salió?';missAcc()}
 function fuUp(){const l=$('#l-fu');if(l)l.hidden=F.tipo!=='ingreso'||!fuentes().length}
 function cpUp(){const sel=$('#f-cat'),v=sel.value,list=F.tipo==='ingreso'?CI:CG;
  $('#f-cp').innerHTML=list.map(c=>`<button type="button" class="cp" data-c="${esc(c[0])}" aria-pressed="${c[0]===v}" style="--c:${esc(c[2]||'#7d8b92')}"><i></i>${esc(c[1])}</button>`).join('');$('#cp-h').textContent=v?'':'· toca una o déjalo por identificar';
@@ -1121,7 +1182,8 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
     if(F.blkMode==='apartar'&&bo){closeSheet();const nid=await put('movs',null,{tipo:'bolsillo',accion:'aporte',bolsillo:bo.id,cuenta:d.cuenta,monto,fecha:d.fecha,nota:d.nota||'Apartado para '+(dd.acreedor||dd.nombre),creado:d.creado});
      const s=bSaldo(bo)+monto,need=Math.min(blq(dd),deudaSaldo(dd));toast('Apartaste '+fmt(monto)+'. Llevas '+fmt(s)+' de '+fmt(need)+(s>=need?' · ¡ya puedes pagarle!':''),()=>del('movs',nid));return}
     if(F.blkMode==='pagar'&&bo){const s=Math.max(0,bSaldo(bo)),take=Math.min(s,monto);if(take>0){await put('movs',null,{tipo:'bolsillo',accion:'retiro',prestado:false,bolsillo:bo.id,cuenta:'',monto:take,fecha:d.fecha,nota:'Pago a '+(dd.acreedor||dd.nombre),creado:d.creado-1});if(take>=monto)d.desdeBolsillo=bo.id}}}
-  }else{d.cat=$('#f-cat').value;d.sub=$('#f-sub').value||'';if(F.tipo==='ingreso')d.fuente=$('#f-fu').value||''}
+  }else if(F.tipo==='transfer'){d.destino=$('#f-dst').value;d.cat='transfer';if(d.destino&&d.destino===d.cuenta){toast('La cuenta de origen y la de destino deben ser distintas.');return}}
+  else{d.cat=$('#f-cat').value;d.sub=$('#f-sub').value||'';if(F.tipo==='ingreso')d.fuente=$('#f-fu').value||''}
   const isNew=!F.id,split=F.split&&monto>F.split?F.split:0;closeSheet();
   if(split){const a=Object.assign({},d,{monto:split,modo:'minimo'}),b=Object.assign({},d,{monto:monto-split,modo:'plazo',creado:d.creado+1});
    const i1=await put('movs',null,a),i2=await put('movs',null,b);if(F.rec)await recMark(F.rec.id,F.rec.key,i1);toast('Anotado: mínimo '+fmt(split)+' + abono a plazo '+fmt(monto-split),async()=>{await del('movs',i1);await del('movs',i2)});return}
@@ -1248,8 +1310,9 @@ function nameScore(nombre,kw,t){let best=0;const n=norm(nombre).trim();if(n.leng
 function parseQ2(raw){const t=norm(raw);let monto=0,rest=t;const num=x=>parseFloat(x.replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));
  rest=rest.replace(/(\d+(?:[.,]\d+)?)\s*(?:millones|millon|palos?)\b/g,(_,n)=>{monto+=num(n)*1e6;return ' '});
  rest=rest.replace(/(\d+(?:[.,]\d+)?)\s*(?:mil|k|lucas?)\b/g,(_,n)=>{monto+=num(n)*1e3;return ' '});
- if(!monto){const m=rest.match(/\d{1,3}(?:[.,]\d{3})+|\d+/);if(m)monto=parseInt(m[0].replace(/[.,]/g,''),10);if(monto&&monto<1000&&!/pesos|\d{4}/.test(rest))monto*=1000}
- {const bol=[...S.bolsillos].sort((a,b)=>b.nombre.length-a.nombre.length).find(b=>t.includes(norm(b.nombre)));
+ if(!monto){const u4=new Set(S.cuentas.map(c=>String(c.ult4||'')).filter(Boolean));let best=0;const re=/(^|[^a-z0-9])(\d{1,3}(?:[.,]\d{3})+|\d+)(?=$|[^a-z0-9])/g;let mm;while((mm=re.exec(rest))){const raw=mm[2];if(u4.has(raw))continue;const v=parseInt(raw.replace(/[.,]/g,''),10);if(v>best)best=v}monto=best;if(monto&&monto<1000&&!/pesos|\d{4}/.test(rest))monto*=1000}
+ {const loose=/\b(bolsillo|bolsillos|cajita|apartado)\b/.test(t);const bsc=b=>{const n=norm(b.nombre);if(t.includes(n))return 1000+n.length;const s=nameScore(b.nombre,'',t);if(s)return s;if(!loose)return 0;let q=0;for(const w of n.split(/[^a-z0-9]+/))if(w.length>=4&&!STOPW.has(w)&&new RegExp('(^|[^a-z0-9])'+esr(w)+'([^a-z0-9]|$)').test(t))q+=w.length;return q};
+  const bR=S.bolsillos.map(b=>[b,bsc(b)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);const bol=bR.length&&!(bR.length>1&&bR[0][1]===bR[1][1])?bR[0][0]:null;
   const verbB=/\b(saque|retire|tome|use|meti|ahorre|guarde|pase|aporte|devolvi|reintegre|repuse|le meti|le saque)\b/.test(t);
   if((bol&&verbB)||/\b(bolsillo|cajita)\b/.test(t)){const b=bol||(S.bolsillos.length===1?S.bolsillos[0]:null);
    const accion=/\b(saque|retire|tome|use|le saque)\b/.test(t)?'retiro':/\b(devolvi|reintegre|repuse)\b/.test(t)?'devolucion':/prestad/.test(t)?'retiro':'aporte';
@@ -1261,17 +1324,27 @@ function parseQ2(raw){const t=norm(raw);let monto=0,rest=t;const num=x=>parseFlo
   if(bd&&/\b(aparte|ahorre|guarde|separe|meti|abone al ahorro|para (?:pagarle|el pago))/.test(t)&&!/\b(le pague|pague a|ya le pague)\b/.test(t)){const bo=apartado(bd),d0=new Date();if(/\bayer\b/.test(t))d0.setDate(d0.getDate()-1);
    const oc=[...S.cuentas].find(c=>t.includes(norm(c.nombre)));if(bo)return{tipo:'bolsillo',accion:'aporte',bolsillo:bo.id,monto:Math.round(monto),cuenta:oc?oc.id:'',fecha:iso(d0),nota:''}}
   if(bd&&/\b(le pague|pague a|ya le pague)\b/.test(t)){} }
+ {const tv=/\b(pase|transferi|movi|mande|envie|consigne|recargue|cargue|traslade)\b/.test(t)&&!/\bme\s+(transfirieron|pasaron|mandaron|enviaron|consignaron)\b/.test(t);
+  const caj=/\b(cajero|retire|saque|retiro)\b/.test(t)&&/\b(cajero|efectivo|plata|billetes?)\b/.test(t)&&!/\b(bolsillo|cajita)\b/.test(t);
+  if(tv||caj){const G2=new Set(['tarjeta','cuenta','ahorros','ahorro','credito','debito','banco','cajero','efectivo']);
+   const inSeg=(seg)=>{const R=S.cuentas.map(c=>{const n=norm(c.nombre);let q=0;if(seg.includes(n))q+=100+n.length;if(c.entidad&&seg.includes(norm(c.entidad)))q+=10;for(const w of n.split(/\s+/))if(w.length>=4&&!G2.has(w)&&seg.includes(w))q+=5;if(c.tipo==='efectivo'&&/\befectivo\b/.test(seg))q+=50;if(q&&c.tipo!=='credito')q+=1;return[c,q]}).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);return R.length?R[0][0]:null};
+   let o=null,dst=null;for(const m of t.matchAll(/\b(?:desde|de|del)\s+(?:mi |la |el |cuenta (?:de )?)?([a-z0-9 ]+?)(?=\s+(?:a|al|hacia|para|en|por)\b|[,.]|$)/g)){const c=inSeg(m[1]);if(c){o=c;break}}
+   for(const m of t.matchAll(/\b(?:a|al|hacia|para)\s+(?:mi |la |el |cuenta (?:de )?)?([a-z0-9 ]+?)(?=\s+(?:de|desde|del|por|con)\b|[,.]|$)/g)){const c=inSeg(m[1]);if(c&&(!o||c.id!==o.id)){dst=c;break}}
+   if(caj&&!dst)dst=S.cuentas.find(c=>c.tipo==='efectivo')||null;
+   if(caj&&!o){const r=S.cuentas.find(c=>c.tipo!=='efectivo'&&c.tipo!=='credito'&&(t.includes(norm(c.nombre))||(c.entidad&&t.includes(norm(c.entidad)))));if(r)o=r}
+   if(dst&&(caj||o||tv)&&(!o||o.id!==dst.id)){const d0=new Date();if(/\banteayer\b/.test(t))d0.setDate(d0.getDate()-2);else if(/\bayer\b/.test(t))d0.setDate(d0.getDate()-1);
+    return{tipo:'transfer',monto:Math.round(monto),cuenta:o?o.id:'',destino:dst.id,fecha:iso(d0),nota:caj?'Retiro en efectivo':'',cat:'transfer'}}}}
  const deu=(S.deudas.map(d=>[d,Math.max(nameScore(d.nombre,'',t),d.acreedor?nameScore(d.acreedor,'',t):0)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])[0]||[])[0];
  const GEN=new Set(['tarjeta','cuenta','ahorros','ahorro','credito','debito','de','la','el','mi','banco']);
  const score=c=>{let s=0;const n=norm(c.nombre);if(t.includes(n))s+=10+n.length/100;if(c.ult4&&t.includes(c.ult4))s+=8;for(const w of n.split(/\s+/))if(w.length>=3&&!GEN.has(w)&&new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'')+'\\b').test(t))s+=3;
   if(c.entidad&&t.includes(norm(c.entidad)))s+=2;if(c.franquicia){const f=norm(c.franquicia);if(t.includes(f)||(f==='mastercard'&&/\bmaster\b/.test(t))||(f==='american express'&&/\bamex\b/.test(t))||(f==='diners club'&&/\bdiners\b/.test(t)))s+=2}if(s&&c.tipo==='credito'&&/tarjeta|credito/.test(t))s+=1;if(s&&c.tipo==='debito'&&/ahorro|debito|cuenta/.test(t))s+=1;return s};
  const ranked=S.cuentas.map(c=>[c,score(c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
  const acc=ranked.length?(ranked.length>1&&ranked[0][1]===ranked[1][1]?null:ranked[0][0]):(/\b(efectivo|cash|billete)\b/.test(t)?S.cuentas.find(c=>c.tipo==='efectivo'):null);
- let tipo='gasto';if(/\b(recibi|me pagaron|me consignaron|me llego|me llegaron|me entro|me entraron|entraron|llegaron|me cayo|me cayeron|ingreso|ingresaron|gane|cobre|salario|sueldo|me transfirieron|vendi)\b/.test(t))tipo='ingreso';
- if(/\babon/.test(t)||/pague\s+(?:la |el |a la |al )?(?:tarjeta|cuota|deuda|credito|prestamo)/.test(t)||/\b(?:a la|al)\s+(?:tarjeta|deuda|credito|prestamo)/.test(t)||(deu&&/\b(pague|pago|a la|al)\b/.test(t)&&!/\bcon\b/.test(t)))tipo='pago';
+ let tipo='gasto';if(/\b(recibi|me pagaron|me pago|me consignaron|me consigno|me llego|me llegaron|me entro|me entraron|entraron|llegaron|me cayo|me cayeron|ingreso|ingresaron|gane|cobre|salario|sueldo|me transfirieron|me transfirio|me depositaron|me giraron|me mandaron|me enviaron|me devolvieron|me devolvio|me reembolsaron|me reintegraron|me regalaron|me abonaron|vendi)\b/.test(t))tipo='ingreso';
+if(!/\bme abonaron\b/.test(t)&&(/\babon/.test(t)||/pague\s+(?:la |el |a la |al )?(?:tarjeta|cuota|deuda|credito|prestamo)/.test(t)||/\b(?:a la|al)\s+(?:tarjeta|deuda|credito|prestamo)/.test(t)||(deu&&/\b(pague|pago|a la|al)\b/.test(t)&&!/\bcon\b/.test(t))))tipo='pago';
  const accs=ranked.map(x=>x[0]);let cuenta=acc?acc.id:'',deuda='';
  if(tipo==='pago'){deuda=deu?deu.id:'';if(!deuda){const l=S.deudas.find(d=>d.cuenta&&accs.some(c=>c.id===d.cuenta));if(l)deuda=l.id}if(!deuda&&S.deudas.length===1)deuda=S.deudas[0].id;
-  const dd=S.deudas.find(d=>d.id===deuda);const src=accs.filter(c=>!dd||c.id!==dd.cuenta).sort((a,b)=>b.nombre.length-a.nombre.length)[0];cuenta=src?src.id:(acc&&(!dd||acc.id!==dd.cuenta)?acc.id:'')}
+  const dd=S.deudas.find(d=>d.id===deuda);const seg=(t.match(/\b(?:desde|con|de mi|de la cuenta|por)\s+(.+)$/)||[])[1]||'';const G3=new Set(['tarjeta','cuenta','ahorros','ahorro','credito','debito','banco']);const hit=c=>!!seg&&(seg.includes(norm(c.nombre))||(c.entidad&&seg.includes(norm(c.entidad)))||norm(c.nombre).split(/\s+/).some(w=>w.length>=4&&!G3.has(w)&&seg.includes(w))||(c.tipo==='efectivo'&&/efectivo/.test(seg)));const cand=S.cuentas.filter(c=>(!dd||c.id!==dd.cuenta)&&(hit(c)||accs.includes(c)));const rk=c=>(hit(c)?2:0)+(c.tipo!=='credito'?1:0);const src=cand.sort((a,b)=>rk(b)-rk(a)||b.nombre.length-a.nombre.length)[0];cuenta=src?src.id:(acc&&(!dd||acc.id!==dd.cuenta)?acc.id:'')}
  let cat='',sub='';if(tipo!=='pago'){let best=0;const kt=tipo==='ingreso'?'ingreso':'gasto';
   for(const c of CATS.filter(c=>c.tipo===kt)){const tryKw=(kw,sid)=>{for(const x of String(kw||'').split(',').map(s=>norm(s.trim())).filter(Boolean))if(x.length>best&&new RegExp('(^|[^a-z0-9])'+esr(x)+'(?:s|es)?([^a-z0-9]|$)').test(t)){best=x.length;cat=c.id;sub=sid}};tryKw(c.kw,'');for(const s of c.subs||[])tryKw(s.kw,s.id)}}
  const d=new Date();if(/\banteayer\b/.test(t))d.setDate(d.getDate()-2);else if(/\bayer\b/.test(t))d.setDate(d.getDate()-1);
@@ -1282,7 +1355,7 @@ function parseQ2(raw){const t=norm(raw);let monto=0,rest=t;const num=x=>parseFlo
  let modo='';if(tipo==='pago'){if(/plazo/.test(t))modo='plazo';else if(/reduccion de (?:la )?cuota|a cuota|bajar (?:la )?cuota/.test(t))modo='cuota';else if(/minimo/.test(t))modo='minimo'}
  return{blk:tipo==='pago'&&deuda&&blq(S.deudas.find(x=>x.id===deuda))?'pagar':'',tipo,modo,fijo,forceId,monto:Math.round(monto),cat,sub,fuente,cuenta,deuda,fecha:iso(d),nota:nota.charAt(0).toUpperCase()+nota.slice(1)}}
 $('#qform').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value.trim();if(!v){openMov({});return}const r=parseQ(v);const ex=r.forceId&&S.movs.find(x=>x.id===r.forceId);if(ex){toast('Ese cobro ya estaba anotado este mes. Te lo muestro.');openMov(ex)}else openMov(r);$('#q').value=''});
-const EX=['gasté 80 mil en el D1 con Nequi','20 mil de taxi desde Bancolombia','me entraron 2 millones del salario','me pagaron 2 millones de salario','pagué 300 mil a la tarjeta','ayer gasté 45 mil en mercado'];
+const EX=['gasté 80 mil en el D1 con Nequi','me llegó el arriendo','pagué 300 mil a la tarjeta desde Bancolombia','le metí 100 mil al bolsillo','pasé 200 mil de Bancolombia a Nequi','saqué 100 mil del cajero','ayer gasté 45 mil en mercado'];
 $('#ex').innerHTML=EX.map(x=>`<button type="button" class="chip">${esc(x)}</button>`).join('');
 $$('#ex .chip').forEach(b=>b.onclick=()=>{$('#q').value=b.textContent;$('#q').focus()});
 $('#fab').onclick=()=>openMov({});
@@ -1342,7 +1415,8 @@ async function micGo(mode){
  try{
   REC=FIN_VOICE.record({manual:mode===true,onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
   const blob=await REC.done;REC=null;micBusy=true;micUI('busy');
-  const text=await FIN_VOICE.transcribe(blob);
+  const hints=[...S.cuentas.map(c=>c.nombre),...S.deudas.map(d=>d.nombre),...S.bolsillos.map(b=>b.nombre),...fuentes().map(f=>f.nombre),...S.fijos.map(f=>f.nombre)].filter(Boolean).join(', ');
+  const text=await FIN_VOICE.transcribe(blob,hints);
   if(text){$('#q').value=(pre+text).trim();submitQ()}else toast('No te escuché bien. Toca el micrófono y vuelve a intentarlo.');
  }catch(e){REC=null;const c=e&&e.code;
   if(c==='denied')micPermHelp();
@@ -1363,7 +1437,9 @@ claude.use('db').then(d=>{db=d;if(!d){clearTimeout(timer);banner('Inicia sesión
    if(key==='movs'){RAWM=S.movs.filter(m=>m.fecha&&+m.monto>0).map(m=>Object.assign(m,{monto:+m.monto}));S.movs=RAWM.filter(m=>!m.expira||m.expira>Date.now())}if(!s.metadata.fromCache)loaded[key]=true;renderAll();if(loaded.movs&&loaded.fijos&&!fxRan)setTimeout(ensureFijos,300);if(key==='movs'&&loaded.movs)setTimeout(()=>limpiarPruebas(false),500)},
   e=>{clearTimeout(timer);banner(e&&e.code==='revoked'?'Ya no tienes acceso a estos datos.':'Se perdió la conexión con tus datos. Recarga la página.')});
  live('movs','movs');live('cuentas','cuentas');live('deudas','deudas');live('bolsillos','bolsillos');live('fijos','fijos');live('recordatorios','recs');
- d.doc('config/categorias').onSnapshot(s=>{const L=s.exists&&s.data().lista;CATS=Array.isArray(L)&&L.length?L:DEFCATS;buildCats();renderAll()},()=>{});
+ d.doc('config/categorias').onSnapshot(s=>{const D=s.exists?s.data():{},L=D.lista;const base=Array.isArray(L)&&L.length?L:DEFCATS;
+  if((D.kwv||0)<KWV){CATS=mergeKw(base);buildCats();renderAll();d.doc('config/categorias').set({lista:CATS,kwv:KWV}).catch(()=>{});return}
+  CATS=base;buildCats();renderAll()},()=>{});
  d.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?Object.assign({},s.data()):{};renderAll()},()=>{});
 }).catch(()=>{clearTimeout(timer);banner('No se pudo cargar la base de datos.')});
 }

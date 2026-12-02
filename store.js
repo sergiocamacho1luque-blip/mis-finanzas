@@ -219,9 +219,9 @@
               if (ac.createMediaStreamDestination) {
                 const pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2500; pk.Q.value = 0.8; pk.gain.value = 3; // claridad de la voz
                 const comp = ac.createDynamicsCompressor(); comp.threshold.value = -28; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.18;
-                gate = ac.createGain(); gate.gain.value = 1;
+                gate = null; // sin compuerta: nunca se baja el volumen de tu voz
                 const dest = ac.createMediaStreamDestination();
-                lp.connect(pk); pk.connect(comp); comp.connect(gate); gate.connect(dest);
+                lp.connect(pk); pk.connect(comp); comp.connect(dest);
                 recStream = dest.stream;
               }
             }
@@ -243,20 +243,20 @@
             if (forceStop === null) return;
             an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
             const rms = Math.sqrt(sum / buf.length), now = performance.now();
-            if (floor === null) floor = rms;
-            const loud = rms > Math.max(0.01, floor * 1.7 + 0.002);             // la voz cercana sobresale del ruido de fondo
-            floor = loud ? floor * 0.998 + rms * 0.002 : floor * 0.92 + rms * 0.08; // el nivel de ruido se ajusta solo
+            if (floor === null) floor = Math.min(rms, 0.006);
+            // el ruido de fondo es el nivel más bajo que se oye: baja de inmediato y sube muy despacio
+            floor = rms < floor ? rms : floor * 1.004 + 0.00002;
+            const loud = rms > Math.max(0.012, floor * 2.2);                  // la voz cercana sobresale del ruido de fondo
             if (loud) { spoke = true; lastVoice = now; } if (rms > peak) peak = rms;
-            if (gate) { const open = now - lastVoice < 380; gate.gain.setTargetAtTime(open ? 1 : 0.2, ac.currentTime, open ? 0.008 : 0.12); }
             opts.onLevel && opts.onLevel(Math.min(1, rms / 0.12));
-            if (!opts.manual && ((spoke && now - lastVoice > 1300) || (!spoke && now - t0 > 8000))) return stopNow(false);
+            if (!opts.manual && ((spoke && now - lastVoice > 1500) || (!spoke && now - t0 > 8000))) return stopNow(false);
             if (now - t0 > MAX) stopNow(false);
           }, 50);
         } else setTimeout(() => stopNow(false), opts.manual ? 60000 : 9000);
         await ended;
         stream.getTracks().forEach((t) => t.stop()); if (ac) ac.close().catch(() => {});
         const out = new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] });
-        out.spoke = !an || spoke || manualStop || peak > 0.04; // sin voz detectada no se envía (evita textos inventados)
+        out.spoke = !an || spoke || manualStop || peak > 0.02; // sin voz detectada no se envía (evita textos inventados)
         return out;
       })();
       return { done, manual: !!opts.manual, stop: () => { if (forceStop) forceStop(true); else { stopped = true; manualStop = true; } } };
@@ -271,11 +271,12 @@
       btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('pointerleave', up);
       btn.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); return; } start(false); }, true);
     },
-    async transcribe(blob) {
+    async transcribe(blob, hints) {
       if (!navigator.onLine) throw voiceErr('offline');
       if (!sess) throw voiceErr('nosess');
       if (blob && blob.spoke === false) return '';
       const fd = new FormData(); fd.append('audio', blob, blob.type.includes('mp4') || blob.type.includes('aac') ? 'voz.m4a' : 'voz.webm');
+      if (hints) fd.append('hints', String(hints).slice(0, 600));
       const call = async () => fetch(SB_URL + '/functions/v1/transcribir', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (await token()) }, body: fd });
       let r; try { r = await call(); if (r.status === 401) { await refresh(); r = await call(); } } catch (_) { throw voiceErr('offline'); }
       const j = await r.json().catch(() => ({}));
