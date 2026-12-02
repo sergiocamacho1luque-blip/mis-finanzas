@@ -302,7 +302,7 @@ async function micGo(mode){if(mode==='release'){if(REC&&REC.manual)REC.stop();re
  if(!navigator.onLine){toast('Para dictar necesitas internet. Puedes escribirlo.');return}
  try{REC=FIN_VOICE.record({manual:mode===true,onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}const blob=await REC.done;REC=null;busy=true;micUI('busy');
   const text=await FIN_VOICE.transcribe(blob,[...T.map(t=>t.nombre),...C.map(c=>c.nombre)].join(', '));if(text){openGasto(null,parseFrase(text))}else toast('No te escuché bien. Intenta de nuevo.')}
- catch(err){REC=null;const c=err&&err.code;toast(c==='denied'?(IOS?'Micrófono bloqueado: Ajustes → Safari → Micrófono → Permitir.':'Micrófono bloqueado: dale permiso a la app en los ajustes del celular.'):c==='offline'?'Para dictar necesitas internet.':'No pude entender el audio. Intenta de nuevo.')}
+ catch(err){REC=null;const c=err&&err.code;toast(c==='denied'?(IOS?'Micrófono bloqueado: Ajustes → Safari → Micrófono → Permitir.':'Micrófono bloqueado: dale permiso a la app en los ajustes del celular.'):c==='offline'?'Para dictar necesitas internet.':(c==='stt_failed'||/^http5/.test(c||''))?'El servicio de voz tuvo un problema (no fue tu voz). Intenta de nuevo en un momento.':'No pude entender el audio. Intenta de nuevo.')}
  finally{busy=false;if(!REC)micUI('')}}
 if(window.FIN_VOICE&&FIN_VOICE.bindButton)FIN_VOICE.bindButton($('#mic'),micGo);else $('#mic').onclick=()=>micGo(false);
 

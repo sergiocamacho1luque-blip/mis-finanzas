@@ -1424,6 +1424,7 @@ async function micGo(mode){
   else if(c==='offline')toast('Para dictar necesitas internet. Sin conexión puedes escribirlo.');
   else if(c==='no_key'){serverSTT=false;nativeMic()}
   else if(c==='busy')toast('El dictado está ocupado. Intenta de nuevo en un momento.');
+  else if(c==='stt_failed'||/^http5/.test(c||''))toast('El servicio de voz tuvo un problema (no fue tu voz). Intenta de nuevo en un momento.');
   else toast('No pude entender el audio. Intenta de nuevo.');
  }finally{micBusy=false;if(!REC)micUI('')}}
 if(window.FIN_VOICE&&FIN_VOICE.bindButton)FIN_VOICE.bindButton($('#mic'),micGo);else $('#mic').onclick=()=>micGo(false);
