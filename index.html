@@ -855,7 +855,7 @@ function bolCard(b){const s=bSaldo(b),d=bOpen(b).reduce((a,o)=>a+o.rest,0),meta=
   mt=`<div class="bar"><span>Meta ${fmt(meta)}${esc(need)}</span><span><b>${Math.round(pct)}%</b></span><div class="tr"><i style="width:${pct.toFixed(1)}%;background:#2e9e5b"></i></div></div>`}
  return `<div style="border-top:1px solid var(--line);padding:10px 0;display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:8px"><b>Bolsillo ${esc(b.nombre)}</b><b style="color:#2e9e5b;white-space:nowrap">$${fmtN(s)}</b></div>${mt}
   ${plan?`<p class="hint" style="margin:0">Plan: ${fmt(plan)} al mes · este mes llevas ${fmt(bAporteMes(b))}</p>`:''}
-  ${d?`<p style="margin:0;color:var(--red);font-weight:600;font-size:14px">Debes devolverle ${fmt(d)}</p>`:''}
+  ${d?`<p style="margin:0;color:var(--red);font-weight:600;font-size:14px">Debes devolverle ${fmt(d)}</p><p class="hint" style="margin:0">Cuando lo devuelvas tendrás ${fmt(s+d)}</p>`:''}
   <div class="row" style="justify-content:flex-start"><button type="button" class="pri" data-bm="aporte" data-b="${esc(b.id)}" style="min-height:38px">Meter</button><button type="button" class="ghost" data-bm="retiro" data-b="${esc(b.id)}" style="min-height:38px">Sacar</button>${d?`<button type="button" class="ghost" data-bm="devolucion" data-b="${esc(b.id)}" style="min-height:38px">Devolver</button>`:''}<button type="button" class="lnk" data-be="${esc(b.id)}" style="margin-inline-start:auto">Editar</button></div></div>`}
 let OPENB=new Set((()=>{try{return JSON.parse(localStorage.getItem('fin_openb')||'[]')}catch(_){return[]}})());
 function renderAhorros(){const L=S.bolsillos,PL=plata(),bt=L.reduce((a,b)=>a+bSaldo(b),0),deb=L.reduce((a,b)=>a+bOpen(b).reduce((x,o)=>x+o.rest,0),0),ap=L.reduce((a,b)=>a+bAporteMes(b),0),plan=L.reduce((a,b)=>a+(+b.aporteMes||0),0);
@@ -899,6 +899,9 @@ function openBMov(m={}){if(!S.bolsillos.length){toast('Primero crea un bolsillo 
   <div class="cmp" id="fb-p"><button type="button" data-p="1"><b>Sí, la voy a devolver</b>Te lo recuerdo hasta que la devuelvas.</button><button type="button" data-p="0"><b>No, solo retiro</b>Sin alertas.</button></div>
   <div id="g-rec" style="display:grid;gap:6px"><p style="margin:0;font-weight:600;font-size:14px;color:var(--mute)">¿Cada cuánto te lo recuerdo?</p><div class="chips" id="fb-r" style="flex-wrap:wrap;padding:0">${Object.entries(PER).map(([k,v])=>`<button type="button" class="chip" data-r="${k}">${k==='fecha'?'Solo cerca de la fecha':v[1].charAt(0).toUpperCase()+v[1].slice(1)}</button>`).join('')}</div></div>
   <label id="l-dv">¿Para cuándo la devuelves? <span id="dv-o">(opcional)</span><input type="date" id="fb-dv" value="${esc(m.devolverAntes||'')}"></label></div>
+ <div id="g-dd" hidden style="display:grid;gap:8px"><p style="margin:0;font-weight:800"><span id="dd-t"></span> <span id="dd-q" style="color:var(--red)">· elige una</span></p>
+  <div class="cmp" id="fb-dd" style="grid-template-columns:1fr"><button type="button" data-d="ahorro"><b>Todo es ahorro nuevo</b>Sube tu ahorro. La deuda queda igual.</button><button type="button" data-d="deuda"><b>Todo es para pagar la deuda</b>Baja lo que le debes al bolsillo.</button><button type="button" data-d="parte"><b>Una parte a la deuda y otra al ahorro</b>Tú dices cuánto va a cada cosa.</button></div>
+  <label id="l-ddm" hidden>¿Cuánto va a la deuda?<input id="fb-ddm" data-money inputmode="numeric"></label></div>
  <p class="hint" id="fb-h" hidden></p>
  <label id="l-ba"><span id="t-ba"></span><select id="fb-c"><option value="">— Elige la cuenta —</option>${accOpts(m.cuenta||(S.bolsillos.find(b=>b.id===m.bolsillo)||{}).cuenta)}</select></label>
  <div class="f2"><label>Nota<input id="fb-n" value="${esc(m.nota||'')}"></label><label>Fecha<input type="date" id="fb-f" value="${esc(m.fecha||today())}"></label></div>
@@ -907,11 +910,13 @@ function openBMov(m={}){if(!S.bolsillos.length){toast('Primero crea un bolsillo 
   $$('#fb-p button').forEach(x=>x.setAttribute('aria-pressed',F.prestado!==null&&(x.dataset.p==='1')===F.prestado));$('#pr-q').hidden=F.prestado!==null;$('#l-dv').hidden=F.prestado!==true;$('#g-rec').hidden=F.prestado!==true;$$('#fb-r button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r===F.recordar));$('#dv-o').textContent=F.recordar==='fecha'?'(necesaria)':'(opcional)';
   $('#t-ba').textContent=a==='retiro'?'¿A qué cuenta llega la plata?':a==='devolucion'?'¿De qué cuenta sale la plata que devuelves?':'¿De qué cuenta sale la plata?';
   const b=S.bolsillos.find(x=>x.id===$('#fb-b').value),d=b?bDebe(b):0,mt=digits($('#fb-m').value);let t='';
-  if(!id&&a!=='retiro'&&d>0)t=a==='aporte'?'Tienes '+fmt(d)+' prestado de este bolsillo: lo que metas cuenta primero como devolución.':mt>d?'Solo debías '+fmt(d)+'; el resto queda como aporte.':'';
+  const sDD=!id&&a==='aporte'&&d>0;$('#g-dd').hidden=!sDD;if(sDD){$('#dd-t').textContent='Este bolsillo tiene una deuda de '+fmt(d)+'. ¿Para qué es esta plata?';$('#dd-q').hidden=!!F.dd;$$('#fb-dd button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.d===F.dd));$('#l-ddm').hidden=F.dd!=='parte'}
+  if(sDD&&mt){const dv=F.dd==='deuda'?Math.min(d,mt):F.dd==='parte'?Math.min(d,mt,digits($('#fb-ddm').value)):0,ap=mt-dv;if(F.dd==='ahorro')t='Tu ahorro sube '+fmt(mt)+'. Sigues debiendo '+fmt(d)+'.';else if(F.dd==='deuda')t=(mt>d?'Pagas toda la deuda ('+fmt(d)+') y el resto, '+fmt(ap)+', queda como ahorro.':'Pagas '+fmt(dv)+' de la deuda. Te quedan por devolver '+fmt(d-dv)+'.');else if(F.dd==='parte'&&dv)t=fmt(dv)+' van a la deuda (te quedan '+fmt(d-dv)+') y '+fmt(ap)+' a tu ahorro.'}
+  if(!id&&a==='devolucion'&&d>0)t=mt>d?'Solo debías '+fmt(d)+'; el resto, '+fmt(mt-d)+', queda como ahorro.':mt?'Te quedan por devolver '+fmt(d-mt)+'.':'';
   if(a==='devolucion'&&!d&&!id)t='Este bolsillo no tiene nada prestado pendiente; se anotará como aporte.';
   if(a==='mover')t='Sale de un bolsillo y entra al otro. No cambia tu saldo total.';
   $('#fb-h').hidden=!t;$('#fb-h').textContent=t};
- $$('#fb-a button').forEach(x=>x.onclick=()=>{F.accion=x.dataset.a;up()});$$('#fb-p button').forEach(x=>x.onclick=()=>{F.prestado=x.dataset.p==='1';up()});$$('#fb-r button').forEach(x=>x.onclick=()=>{F.recordar=x.dataset.r;up()});
+ $$('#fb-a button').forEach(x=>x.onclick=()=>{F.accion=x.dataset.a;up()});$$('#fb-p button').forEach(x=>x.onclick=()=>{F.prestado=x.dataset.p==='1';up()});$$('#fb-r button').forEach(x=>x.onclick=()=>{F.recordar=x.dataset.r;up()});$$('#fb-dd button').forEach(x=>x.onclick=()=>{F.dd=x.dataset.d;up();if(F.dd==='parte')$('#fb-ddm').focus()});$('#fb-ddm').addEventListener('input',up);
  $('#fb-b').onchange=()=>{const b=S.bolsillos.find(x=>x.id===$('#fb-b').value);if(b&&b.cuenta&&!F.accTouched)$('#fb-c').value=b.cuenta;up()};$('#fb-c').onchange=()=>{F.accTouched=true;const c=$('#fb-c').value,s=$('#fb-b'),cur=S.bolsillos.find(x=>x.id===s.value);const L=c&&(F.accion==='aporte'||F.accion==='devolucion')&&S.bolsillos.some(b=>b.cuenta===c)?S.bolsillos.filter(b=>b.cuenta===c):S.bolsillos,keep=cur&&L.includes(cur)?cur.id:'';s.innerHTML='<option value="">— Por identificar —</option>'+L.map(b=>`<option value="${esc(b.id)}"${b.id===keep?' selected':''}>${esc(b.nombre)}${b.cuenta?' · '+esc(accName(b.cuenta)):''}</option>`).join('');up()};$('#fb-b2').onchange=up;$('#fb-m').addEventListener('input',up);up();
  if(id)$('#f-del').onclick=async()=>{const old=S.movs.find(x=>x.id===id);closeSheet();await del('movs',id);if(old){const{id:_,...d}=old;toast('Movimiento eliminado',()=>put('movs',id,d))}}}
 const fuentes=()=>Array.isArray(S.cfg.fuentes)?S.cfg.fuentes:[];
@@ -1277,7 +1282,11 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
    const d=Object.assign({},base,{accion:'retiro',monto,prestado:F.prestado,devolverAntes:F.prestado?$('#fb-dv').value||'':'',recordar:F.prestado?F.recordar:'',visto:F.prestado?F.visto:''});closeSheet();const nid=await put('movs',F.id,d);
    toast(F.prestado===null?'Anotado. Queda por identificar si es prestada.':F.prestado?'Anotado: tomaste prestado '+fmt(monto)+' de '+b.nombre+'. Te lo recuerdo '+PER[F.recordar][1]+'.':'Retiro anotado, sin alertas',F.id?null:()=>del('movs',nid));return}
   if(F.id){const d=Object.assign({},base,{accion:F.accion,monto});closeSheet();await put('movs',F.id,d);toast('Actualizado');return}
-  const deb=b.id?bDebe(b):0,dv=Math.min(deb,monto),ap=monto-dv;closeSheet();const ids=[];
+  const deb=b.id?bDebe(b):0;let dv=0;
+  if(F.accion==='devolucion')dv=Math.min(deb,monto);
+  else if(deb>0){if(!F.dd){toast('Elige si esta plata es ahorro nuevo o para pagar la deuda.');$('#g-dd').scrollIntoView({block:'center'});return}
+   dv=F.dd==='deuda'?Math.min(deb,monto):F.dd==='parte'?Math.min(deb,monto,digits($('#fb-ddm').value)):0;if(F.dd==='parte'&&!dv){toast('Escribe cuánto va a la deuda.');$('#fb-ddm').focus();return}}
+  const ap=monto-dv;closeSheet();const ids=[];
   if(dv)ids.push(await put('movs',null,Object.assign({},base,{accion:'devolucion',monto:dv})));
   if(ap)ids.push(await put('movs',null,Object.assign({},base,{accion:'aporte',monto:ap,creado:base.creado+1})));
   toast(dv&&ap?'Devolviste '+fmt(dv)+' y aportaste '+fmt(ap)+' a '+b.nombre:dv?'Devolviste '+fmt(dv)+' a '+b.nombre+(deb-dv>0?' · faltan '+fmt(deb-dv):' · ¡ya no debes nada!'):'Aportaste '+fmt(ap)+' a '+b.nombre,async()=>{for(const i of ids)await del('movs',i)})}
