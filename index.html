@@ -824,7 +824,7 @@ const bolName=id=>{const b=S.bolsillos.find(x=>x.id===id);return b?b.nombre:'bol
 const bMovs=b=>S.movs.filter(m=>m.tipo==='bolsillo'&&m.bolsillo===b.id);
 function bSaldo(b){let s=+b.saldoBase||0;for(const m of bMovs(b))if((m.creado||0)>(b.baseTs||0))s+=m.accion==='retiro'?-m.monto:m.monto;return s}
 function bDebe(b){return bOpen(b).reduce((a,o)=>a+o.rest,0)}
-function bAporteMes(b){return bMovs(b).filter(m=>m.accion==='aporte'&&monthKey(m.fecha)===thisMonth()).reduce((a,m)=>a+m.monto,0)}
+function bAporteMes(b){return bMovs(b).filter(m=>m.accion==='aporte'&&!m.entreBolsillos&&monthKey(m.fecha)===thisMonth()).reduce((a,m)=>a+m.monto,0)}
 function bOpen(b){let dev=bMovs(b).filter(m=>m.accion==='devolucion').reduce((a,m)=>a+m.monto,0);const out=[];
  for(const m of bMovs(b).filter(m=>m.accion==='retiro'&&m.prestado).sort((x,y)=>x.fecha.localeCompare(y.fecha)||(x.creado||0)-(y.creado||0))){const r=Math.max(0,m.monto-dev);dev=Math.max(0,dev-m.monto);if(r>0)out.push({m,rest:r})}return out}
 function bFechaDev(b){const f=bOpen(b).map(o=>o.m.devolverAntes).filter(Boolean).sort();return f[0]||''}
@@ -872,28 +872,30 @@ function openBols(b){F={kind:'bols',old:b||null};const s=b?bSaldo(b):0;
  <div class="row">${b?'<button type="button" class="del" id="f-del">Eliminar</button>':''}<button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Guardar</button></div>`);
  if(b)$('#f-del').onclick=async()=>{closeSheet();await del('bolsillos',b.id);const{id:_,...x}=b;toast('Bolsillo eliminado',()=>put('bolsillos',b.id,x))}}
 function openBMov(m={}){if(!S.bolsillos.length){toast('Primero crea un bolsillo en la pestaña Ahorros.');location.hash='#ahorros';return}
- const id=m.id||null;F={kind:'bmov',id,prueba:!!m.prueba,expira:m.expira||0,accion:m.accion||'aporte',creado:m.creado,recordar:m.recordar||'semanal',visto:m.visto||'',prestado:m.prestado===undefined||m.prestado===null?null:!!m.prestado};
+ const id=m.id||null;F={kind:'bmov',id,prueba:!!m.prueba,expira:m.expira||0,accion:m.accion||'aporte',destino:m.bolsilloDestino||'',creado:m.creado,recordar:m.recordar||'semanal',visto:m.visto||'',prestado:m.prestado===undefined||m.prestado===null?null:!!m.prestado};
  openSheet(`<h3>${id?'Editar movimiento de ahorro':'Movimiento de ahorro'}</h3>
- <div class="seg" id="fb-a">${[['aporte','Meter plata'],['retiro','Sacar plata'],['devolucion','Devolver']].map(([k,l])=>`<button type="button" data-a="${k}">${l}</button>`).join('')}</div>
+ <div class="seg" id="fb-a" style="flex-wrap:wrap">${[['aporte','Meter plata'],['retiro','Sacar plata'],['devolucion','Devolver'],...(id?[]:[['mover','Entre bolsillos']])].map(([k,l])=>`<button type="button" data-a="${k}">${l}</button>`).join('')}</div>
  <label>Bolsillo<select id="fb-b"><option value=""${m.bolsillo?'':' selected'}>— Por identificar —</option>${S.bolsillos.map(b=>`<option value="${esc(b.id)}"${b.id===m.bolsillo?' selected':''}>${esc(b.nombre)}${b.cuenta?' · '+esc(accName(b.cuenta)):''}</option>`).join('')}</select></label>
+ <label id="l-b2" hidden>¿A qué bolsillo pasa?<select id="fb-b2"><option value="">— Por identificar —</option>${S.bolsillos.map(b=>`<option value="${esc(b.id)}"${b.id===m.bolsilloDestino?' selected':''}>${esc(b.nombre)}${b.cuenta?' · '+esc(accName(b.cuenta)):''}</option>`).join('')}</select></label>
  <label>Monto<input id="fb-m" data-money inputmode="numeric" value="${m.monto?'$'+fmtI(m.monto):''}" ${m.monto?'':'autofocus'}></label>
  <div id="g-pr" style="display:grid;gap:8px"><p style="margin:0;font-weight:800">¿Esta plata es prestada? <span id="pr-q" style="color:var(--red)">· elige una</span></p>
   <div class="cmp" id="fb-p"><button type="button" data-p="1"><b>Sí, la voy a devolver</b>Te lo recuerdo hasta que la devuelvas.</button><button type="button" data-p="0"><b>No, solo retiro</b>Sin alertas.</button></div>
   <div id="g-rec" style="display:grid;gap:6px"><p style="margin:0;font-weight:600;font-size:14px;color:var(--mute)">¿Cada cuánto te lo recuerdo?</p><div class="chips" id="fb-r" style="flex-wrap:wrap;padding:0">${Object.entries(PER).map(([k,v])=>`<button type="button" class="chip" data-r="${k}">${k==='fecha'?'Solo cerca de la fecha':v[1].charAt(0).toUpperCase()+v[1].slice(1)}</button>`).join('')}</div></div>
   <label id="l-dv">¿Para cuándo la devuelves? <span id="dv-o">(opcional)</span><input type="date" id="fb-dv" value="${esc(m.devolverAntes||'')}"></label></div>
  <p class="hint" id="fb-h" hidden></p>
- <label><span id="t-ba"></span><select id="fb-c"><option value="">— La misma plataforma del bolsillo —</option>${accOpts(m.cuenta)}</select></label>
+ <label id="l-ba"><span id="t-ba"></span><select id="fb-c"><option value="">— La misma plataforma del bolsillo —</option>${accOpts(m.cuenta)}</select></label>
  <div class="f2"><label>Nota<input id="fb-n" value="${esc(m.nota||'')}"></label><label>Fecha<input type="date" id="fb-f" value="${esc(m.fecha||today())}"></label></div>
  <div class="row">${id?'<button type="button" class="del" id="f-del">Eliminar</button>':''}<button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Guardar</button></div>`);
- const up=()=>{const a=F.accion;$$('#fb-a button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.a===a));$('#g-pr').hidden=a!=='retiro';
+ const up=()=>{const a=F.accion;$$('#fb-a button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.a===a));$('#g-pr').hidden=a!=='retiro';$('#l-b2').hidden=a!=='mover';$('#l-ba').hidden=a==='mover';$('#fb-b').closest('label').firstChild.textContent=a==='mover'?'¿De qué bolsillo sale?':'Bolsillo';
   $$('#fb-p button').forEach(x=>x.setAttribute('aria-pressed',F.prestado!==null&&(x.dataset.p==='1')===F.prestado));$('#pr-q').hidden=F.prestado!==null;$('#l-dv').hidden=F.prestado!==true;$('#g-rec').hidden=F.prestado!==true;$$('#fb-r button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r===F.recordar));$('#dv-o').textContent=F.recordar==='fecha'?'(necesaria)':'(opcional)';
   $('#t-ba').textContent=a==='retiro'?'¿A qué cuenta va la plata?':a==='devolucion'?'¿Desde qué cuenta la devuelves?':'¿Desde qué cuenta la metes?';
   const b=S.bolsillos.find(x=>x.id===$('#fb-b').value),d=b?bDebe(b):0,mt=digits($('#fb-m').value);let t='';
   if(!id&&a!=='retiro'&&d>0)t=a==='aporte'?'Tienes '+fmt(d)+' prestado de este bolsillo: lo que metas cuenta primero como devolución.':mt>d?'Solo debías '+fmt(d)+'; el resto queda como aporte.':'';
   if(a==='devolucion'&&!d&&!id)t='Este bolsillo no tiene nada prestado pendiente; se anotará como aporte.';
+  if(a==='mover')t='Sale de un bolsillo y entra al otro. No cambia tu saldo total.';
   $('#fb-h').hidden=!t;$('#fb-h').textContent=t};
  $$('#fb-a button').forEach(x=>x.onclick=()=>{F.accion=x.dataset.a;up()});$$('#fb-p button').forEach(x=>x.onclick=()=>{F.prestado=x.dataset.p==='1';up()});$$('#fb-r button').forEach(x=>x.onclick=()=>{F.recordar=x.dataset.r;up()});
- $('#fb-b').onchange=up;$('#fb-m').addEventListener('input',up);up();
+ $('#fb-b').onchange=up;$('#fb-b2').onchange=up;$('#fb-m').addEventListener('input',up);up();
  if(id)$('#f-del').onclick=async()=>{const old=S.movs.find(x=>x.id===id);closeSheet();await del('movs',id);if(old){const{id:_,...d}=old;toast('Movimiento eliminado',()=>put('movs',id,d))}}}
 const fuentes=()=>Array.isArray(S.cfg.fuentes)?S.cfg.fuentes:[];
 const fuHist=f=>(Array.isArray(f.montos)&&f.montos.length?[...f.montos]:(+f.monto?[{desde:'2000-01',monto:+f.monto}]:[])).filter(x=>x.desde&&+x.monto>0).sort((a,b)=>a.desde.localeCompare(b.desde));
@@ -1249,6 +1251,10 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
  else if(k==='bmov'){const monto=digits($('#fb-m').value);if(!monto){toast('Escribe el monto.');return}
   const bid=$('#fb-b').value,b=S.bolsillos.find(x=>x.id===bid)||{nombre:'un bolsillo por identificar'};
   const base={tipo:'bolsillo',bolsillo:bid,cuenta:$('#fb-c').value,fecha:$('#fb-f').value||today(),nota:$('#fb-n').value.trim(),creado:F.creado||Date.now()};if(F.prueba){base.prueba=true;base.expira=F.expira||Date.now()+TTL}
+  if(F.accion==='mover'){const b2id=$('#fb-b2').value,b2=S.bolsillos.find(x=>x.id===b2id);if(!bid||!b2){toast('Elige de qué bolsillo sale y a cuál entra.');return}if(bid===b2id){toast('Elige dos bolsillos distintos.');return}
+   closeSheet();const nota=base.nota;const i1=await put('movs',null,Object.assign({},base,{accion:'retiro',entreBolsillos:true,monto,prestado:false,cuenta:'',nota:nota||'Pasó al bolsillo '+b2.nombre}));
+   const i2=await put('movs',null,Object.assign({},base,{bolsillo:b2id,accion:'aporte',entreBolsillos:true,monto,cuenta:b.cuenta&&b2.cuenta&&b.cuenta!==b2.cuenta?b.cuenta:'',nota:nota||'Viene del bolsillo '+b.nombre,creado:base.creado+1}));
+   toast('Pasaste '+fmt(monto)+' de '+b.nombre+' a '+b2.nombre,async()=>{await del('movs',i1);await del('movs',i2)});return}
   if(F.accion==='retiro'){if(F.prestado&&F.recordar==='fecha'&&!$('#fb-dv').value){toast('Pon la fecha en que la devuelves.');return}
    const d=Object.assign({},base,{accion:'retiro',monto,prestado:F.prestado,devolverAntes:F.prestado?$('#fb-dv').value||'':'',recordar:F.prestado?F.recordar:'',visto:F.prestado?F.visto:''});closeSheet();const nid=await put('movs',F.id,d);
    toast(F.prestado===null?'Anotado. Queda por identificar si es prestada.':F.prestado?'Anotado: tomaste prestado '+fmt(monto)+' de '+b.nombre+'. Te lo recuerdo '+PER[F.recordar][1]+'.':'Retiro anotado, sin alertas',F.id?null:()=>del('movs',nid));return}
@@ -1315,7 +1321,22 @@ function parseQ2(raw){const t=norm(raw);let monto=0,rest=t;const num=x=>parseFlo
  {const loose=/\b(bolsillo|bolsillos|cajita|apartado)\b/.test(t);const bsc=b=>{const n=norm(b.nombre);if(t.includes(n))return 1000+n.length;const s=nameScore(b.nombre,'',t);if(s)return s;if(!loose)return 0;let q=0;for(const w of n.split(/[^a-z0-9]+/))if(w.length>=4&&!STOPW.has(w)&&new RegExp('(^|[^a-z0-9])'+esr(w)+'([^a-z0-9]|$)').test(t))q+=w.length;return q};
   const bR=S.bolsillos.map(b=>[b,bsc(b)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);const bol=bR.length&&!(bR.length>1&&bR[0][1]===bR[1][1])?bR[0][0]:null;
   const verbB=/\b(saque|retire|tome|use|meti|ahorre|guarde|pase|aporte|devolvi|reintegre|repuse|le meti|le saque)\b/.test(t);
-  if((bol&&verbB)||/\b(bolsillo|cajita)\b/.test(t)){const b=bol||(S.bolsillos.length===1?S.bolsillos[0]:null);
+  if((bol&&verbB)||/\b(bolsillo|cajita)\b/.test(t)){
+   {// dirección: ¿sale de un bolsillo o de una cuenta? ¿entra a un bolsillo o a una cuenta?
+    const d0=new Date();if(/\bayer\b/.test(t))d0.setDate(d0.getDate()-1);
+    const bSeg=seg=>{const R=S.bolsillos.map(b=>{const n=norm(b.nombre);let q=0;if(seg.includes(n))q+=1000;for(const w of n.split(/[^a-z0-9]+/)){if(!w)continue;const re=new RegExp('(^|[^a-z0-9])'+esr(w)+'([^a-z0-9]|$)');if(/^\d+$/.test(w)){if(re.test(seg))q+=5}else if(w.length>=4&&!STOPW.has(w)&&re.test(seg))q+=w.length}return[b,q]}).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);return R.length&&!(R.length>1&&R[0][1]===R[1][1])?R[0][0]:null};
+    const cSeg=seg=>{if(/\b(bolsillo|cajita)\b/.test(seg))return null;const R=S.cuentas.map(c=>{const n=norm(c.nombre);let q=0;if(seg.includes(n))q+=100;if(c.entidad&&seg.includes(norm(c.entidad)))q+=10;for(const w of n.split(/\s+/))if(w.length>=4&&!['tarjeta','cuenta','ahorros','ahorro','credito','debito'].includes(w)&&seg.includes(w))q+=5;return[c,q]}).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);return R.length?R[0][0]:(/\bcuenta\b/.test(seg)?'cuenta':null)};
+    const oS=[...t.matchAll(/\b(?:desde|de|del)\s+((?:el |la |mi |los )?[a-z0-9 .]+?)(?=\s+(?:a|al|hacia|para|en)\b|[,]|$)/g)].map(m=>m[1]);
+    const dS=[...t.matchAll(/\b(?:a|al|hacia|para|en)\s+((?:el |la |mi |los )?[a-z0-9 .]+?)(?=\s+(?:de|desde|del)\s+[a-z]|[,]|$)/g)].map(m=>m[1]);
+    let oB=null,oC=null,dB=null,dC=null;for(const sg of oS){if(!oB&&/\b(bolsillo|cajita)\b/.test(sg))oB=bSeg(sg);if(!oB&&!oC)oC=cSeg(sg)}
+    for(const sg of dS){const bb=/\b(bolsillo|cajita|el de|la de|al de)\b/.test(sg)||/^de\s/.test(sg)?bSeg(sg):null;if(!dB&&bb&&(!oB||bb.id!==oB.id))dB=bb;if(!dB&&!dC){const cc=cSeg(sg);if(cc)dC=cc}}
+    if(oB&&!dB){for(const sg of dS){const bb=bSeg(sg);if(bb&&bb.id!==oB.id){dB=bb;break}}}
+    const trv=/\b(pase|movi|transferi|traslade|pasar|mover|devolvi a la cuenta|regrese)\b/.test(t);
+    if(oB&&dB)return{tipo:'bolsillo',accion:'mover',bolsillo:oB.id,bolsilloDestino:dB.id,monto:Math.round(monto),cuenta:'',fecha:iso(d0),nota:''};
+    if(oB&&dC){const c=typeof dC==='object'?dC:null;return{tipo:'bolsillo',accion:'retiro',bolsillo:oB.id,monto:Math.round(monto),prestado:/prestad|lo devuelvo|la devuelvo/.test(t)?true:trv?false:null,cuenta:c&&c.id!==oB.cuenta?c.id:'',fecha:iso(d0),nota:''}}
+    if(dB&&oC){const c=typeof oC==='object'?oC:null;return{tipo:'bolsillo',accion:/\b(devolvi|reintegre|repuse)\b/.test(t)?'devolucion':'aporte',bolsillo:dB.id,monto:Math.round(monto),cuenta:c&&c.id!==dB.cuenta?c.id:'',fecha:iso(d0),nota:''}}
+   }
+   const b=bol||(S.bolsillos.length===1?S.bolsillos[0]:null);
    const accion=/\b(saque|retire|tome|use|le saque)\b/.test(t)?'retiro':/\b(devolvi|reintegre|repuse)\b/.test(t)?'devolucion':/prestad/.test(t)?'retiro':'aporte';
    const prestado=accion!=='retiro'?null:/prestad|lo devuelvo|la devuelvo|devolver|despues lo|luego lo/.test(t)?true:/definitiv|no lo devuelvo|no la devuelvo|sin devolver/.test(t)?false:null;
    const oc=S.cuentas.filter(c=>t.includes(norm(c.nombre))&&(!b||c.id!==b.cuenta))[0];
@@ -1356,7 +1377,7 @@ if(!/\bme abonaron\b/.test(t)&&(/\babon/.test(t)||/pague\s+(?:la |el |a la |al )
  let modo='';if(tipo==='pago'){if(/plazo/.test(t))modo='plazo';else if(/reduccion de (?:la )?cuota|a cuota|bajar (?:la )?cuota/.test(t))modo='cuota';else if(/minimo/.test(t))modo='minimo'}
  return{blk:tipo==='pago'&&deuda&&blq(S.deudas.find(x=>x.id===deuda))?'pagar':'',tipo,modo,fijo,forceId,monto:Math.round(monto),cat,sub,fuente,cuenta,deuda,fecha:iso(d),nota:nota.charAt(0).toUpperCase()+nota.slice(1)}}
 $('#qform').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value.trim();if(!v){openMov({});return}const r=parseQ(v);const ex=r.forceId&&S.movs.find(x=>x.id===r.forceId);if(ex){toast('Ese cobro ya estaba anotado este mes. Te lo muestro.');openMov(ex)}else openMov(r);$('#q').value=''});
-const EX=['gasté 80 mil en el D1 con Nequi','me llegó el arriendo','pagué 300 mil a la tarjeta desde Bancolombia','le metí 100 mil al bolsillo','pasé 200 mil de Bancolombia a Nequi','saqué 100 mil del cajero','ayer gasté 45 mil en mercado'];
+const EX=['gasté 80 mil en el D1 con Nequi','me llegó el arriendo','pagué 300 mil a la tarjeta desde Bancolombia','le metí 100 mil al bolsillo','pasé 50 mil del bolsillo a NuBank','pasé 200 mil de Bancolombia a Nequi','saqué 100 mil del cajero','ayer gasté 45 mil en mercado'];
 $('#ex').innerHTML=EX.map(x=>`<button type="button" class="chip">${esc(x)}</button>`).join('');
 $$('#ex .chip').forEach(b=>b.onclick=()=>{$('#q').value=b.textContent;$('#q').focus()});
 $('#fab').onclick=()=>openMov({});
