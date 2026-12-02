@@ -114,6 +114,30 @@
     sess = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, user: { id: j.user && j.user.id, email: j.user && j.user.email } };
     ls.set(LS_SESS, sess); return true;
   }
+  // ---------- entrar con Google (OAuth con PKCE: el código solo sirve a este navegador) ----------
+  const LS_PKCE = 'fin_pkce';
+  const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function googleStart() {
+    const v = b64u(crypto.getRandomValues(new Uint8Array(48)));
+    const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    ls.set(LS_PKCE, { v, at: Date.now() });
+    const back = location.origin + location.pathname;
+    location.assign(SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back) + '&code_challenge=' + ch + '&code_challenge_method=s256&prompt=select_account');
+  }
+  async function googleReturn() {
+    const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+    const code = q.get('code'), err = q.get('error_description') || h.get('error_description');
+    if (!code && !err) return null;
+    const clean = () => history.replaceState(null, '', location.pathname + (location.hash && !h.get('error') ? location.hash : ''));
+    if (err) { clean(); return 'Google no dejó entrar: ' + err.replace(/\+/g, ' '); }
+    const pk = ls.get(LS_PKCE); ls.del(LS_PKCE); clean();
+    if (!pk || !pk.v) return 'Abre la app y vuelve a tocar “Continuar con Google”.';
+    try { const j = await authReq('token?grant_type=pkce', { auth_code: code, code_verifier: pk.v }); return saveSess(j) ? true : 'No se pudo entrar con Google.'; }
+    catch (e) { return 'No se pudo entrar con Google: ' + (e.message || e); }
+  }
+  async function googleEnabled() {
+    try { const r = await fetch(SB_URL + '/auth/v1/settings', { headers: { apikey: SB_KEY } }); const j = await r.json(); return !!(j.external && j.external.google); } catch (_) { return false; }
+  }
   async function refresh() {
     if (!sess || !sess.refresh_token) throw new Error('sin sesión');
     const j = await authReq('token?grant_type=refresh_token', { refresh_token: sess.refresh_token });
@@ -357,7 +381,7 @@
   window.FIN_SYNC = { exportData, deleteAccount, policyUrl: POLICY_URL, consent: () => consentAt ? { v: POLICY_V, at: consentAt } : null, now: () => sync(), status: statusText, email: () => sess && sess.user && sess.user.email, async logout() { sess = null; ls.del(LS_SESS); ls.del(LS_PULL); ls.del(LS_CONS); mem.clear(); await idbClear(); location.reload(); } };
 
   // ---------- pantalla de inicio de sesión ----------
-  function loginUI() {
+  function loginUI(firstMsg) {
     return new Promise((resolve) => {
       const w = document.createElement('div');
       w.id = 'login';
@@ -365,13 +389,17 @@
         #login form{width:min(380px,100%);display:grid;gap:12px}#login h1{font-size:34px;line-height:1.05;margin:0 0 4px}#login p{margin:0;opacity:.8}
         #login input{min-height:48px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 14px;font-size:16px}
         #login button{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer}#login .p{background:#ff4fa7;color:#fff}#login .g{background:none;color:#eef6f8;border:1px solid #ffffff44}
-        #login .m{min-height:22px;font-size:14px;color:#ffb3b3}#login .ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;opacity:.9;cursor:pointer}#login .ck input{min-height:0;width:20px;height:20px;margin:2px 0 0;accent-color:#ff4fa7;flex:none}#login a{color:#7ac6e0}</style>
+        #login .m{min-height:22px;font-size:14px;color:#ffb3b3}#login .ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;opacity:.9;cursor:pointer}#login .ck input{min-height:0;width:20px;height:20px;margin:2px 0 0;accent-color:#ff4fa7;flex:none}#login a{color:#7ac6e0}#login .gg{background:#fff;color:#1f1f1f;display:flex;align-items:center;justify-content:center;gap:10px}#login .gg svg{width:20px;height:20px;flex:none}#login .or{display:flex;align-items:center;gap:10px;font-size:13px;opacity:.6}#login .or:before,#login .or:after{content:'';flex:1;height:1px;background:#ffffff33}</style>
         <form autocomplete="on"><h1>Finanzas <small style="font-size:13px;font-weight:500;opacity:.65">by Rayito</small></h1><p>Entra con tu cuenta. Tus datos se guardan en tu celular y se sincronizan cuando hay internet.</p>
+        <div id="lgg" style="display:none;gap:12px"><button class="gg" type="button" id="lgoogle"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button><div class="or">o con tu correo</div></div>
         <input type="email" name="email" placeholder="Correo" required autocomplete="email"><input type="password" name="pw" placeholder="Contraseña" required minlength="6" autocomplete="current-password">
         <label class="ck"><input type="checkbox" name="ok"> <span>Para crear cuenta: acepto la <a href="${POLICY_URL}" target="_blank" rel="noopener">Política de tratamiento de datos</a> (Ley 1581 de 2012).</span></label>
         <div class="m" id="lmsg"></div><button class="p" type="submit">Entrar</button><button class="g" type="button" id="lsign">Crear cuenta nueva</button></form>`;
       document.body.appendChild(w);
       const f = w.querySelector('form'), msg = w.querySelector('#lmsg');
+      if (firstMsg) msg.textContent = firstMsg;
+      googleEnabled().then((on) => { if (on) w.querySelector("#lgg").style.display = "grid"; });
+      w.querySelector('#lgoogle').onclick = () => { if (!navigator.onLine) { msg.textContent = 'Necesitas internet para entrar con Google.'; return; } msg.textContent = 'Abriendo Google…'; googleStart().catch((e) => { msg.textContent = 'No se pudo abrir Google: ' + (e.message || e); }); };
       async function go(signup) {
         const email = f.email.value.trim(), pw = f.pw.value;
         if (!email || pw.length < 6) { msg.textContent = 'Escribe tu correo y tu contraseña.'; return; }
@@ -410,7 +438,8 @@
   const ready = (async () => {
     await openIDB();
     for (const r of await idbAll()) mem.set(r.k, r);
-    if (!sess) await loginUI();
+    const gr = await googleReturn();
+    if (!sess) await loginUI(typeof gr === 'string' ? gr : '');
     scheduleSync(100);
     setTimeout(ensureConsent, 600);
     return DB;
