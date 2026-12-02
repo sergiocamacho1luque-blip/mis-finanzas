@@ -376,7 +376,8 @@ body.oculto input:focus{filter:none}
   </div>
   <div class="isec" id="sec-limite" hidden><h2>Ajustes generales</h2>
   <div class="card" style="display:grid;gap:8px;margin-bottom:12px"><b>Tu cuenta</b><small style="color:var(--mute)" id="acc-email"></small><small style="color:var(--mute)" id="acc-sync"></small>
-   <div class="row" style="justify-content:flex-start"><button type="button" class="ghost" id="acc-now">Sincronizar ahora</button><button type="button" class="del" id="acc-out" style="margin:0">Cerrar sesión</button></div>
+   <div class="row" style="justify-content:flex-start"><button type="button" class="ghost" id="acc-now">Sincronizar ahora</button><button type="button" class="ghost" id="acc-upd">Forzar actualización</button><button type="button" class="del" id="acc-out" style="margin:0">Cerrar sesión</button></div>
+   <p class="hint" id="acc-ver" style="margin:0"></p>
    <p class="hint" style="margin:0">Lo que anotas sin internet se guarda en este dispositivo y se sube solo cuando vuelve la conexión.</p></div>
   <div class="card" style="display:grid;gap:8px;margin-bottom:12px"><label>La app empieza a contar desde<input type="date" id="c-ini"></label><p class="hint" style="margin:0">Antes de esta fecha no hay alertas de mínimos, ingresos por recibir ni cobros fijos automáticos, y esos meses no se usan para comparar.</p></div>
   <h3 style="margin:6px 0 8px;font-size:17px">Límite de gastos (opcional)</h3>
@@ -1402,6 +1403,14 @@ $('#d-add').onclick=()=>openDeuda(null);$('#c-ini').addEventListener('change',e=
 for(const k of['aporte','tope']){const el=$('#c-'+k);el.addEventListener('input',()=>{const v=digits(el.value);el.value=v?'$'+fmtI(v):''});el.addEventListener('change',()=>saveCfg({[k]:digits(el.value)}))}
 async function saveCfg(p){Object.assign(S.cfg,p);renderAll();if(!db)return;try{await db.doc('config/main').set(Object.assign({},S.cfg))}catch(_){toast('No se pudo guardar el ajuste.')}}
 
+
+// ---------- forzar actualización ----------
+{const b=document.getElementById('acc-upd');if(b)b.onclick=async()=>{if(!navigator.onLine){toast('Necesitas internet para actualizar.');return}
+ b.disabled=true;b.textContent='Actualizando…';try{if(window.FIN_SYNC&&FIN_SYNC.now)await Promise.race([FIN_SYNC.now(),new Promise(r=>setTimeout(r,4000))])}catch(_){}
+ try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(_){}
+ try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mis-finanzas-')&&k!=='mis-finanzas-fonts').map(k=>caches.delete(k)))}catch(_){}
+ location.replace(location.pathname+'?u='+Date.now()+'#ajustes')};
+ if(navigator.serviceWorker&&navigator.serviceWorker.controller)fetch('sw.js',{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/VERSION = '([^']+)'/);const el=document.getElementById('acc-ver');if(m&&el)el.textContent='Versión de la app: '+m[1]}).catch(()=>{})}
 
 // ---------- privacidad ----------
 function renderPriv(){const c=window.FIN_SYNC&&FIN_SYNC.consent&&FIN_SYNC.consent();$('#pv-cons').textContent=c?'✓ Aceptaste esta política (versión '+c.v+') el '+new Date(c.at).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})+'.':'Tu autorización se registra cuando hay conexión.'}
