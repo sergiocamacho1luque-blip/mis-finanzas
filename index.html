@@ -62,6 +62,7 @@ h2:first-child{margin-top:4px}
 .qbox input{flex:1;border:0;background:none;font-size:17px;padding:10px 0;outline:none}
 .icon{width:44px;height:44px;border-radius:12px;border:0;background:var(--seabg);display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
+#q.interim{color:var(--mute);font-style:italic}
 #mic{background:var(--acc);color:#fff;width:48px;height:48px;border-radius:14px;--lv:0;transition:box-shadow .08s}#mic.live{box-shadow:0 0 0 calc(4px + var(--lv)*14px) #c4106f44;box-shadow:0 0 0 calc(4px + var(--lv)*14px) color-mix(in srgb,var(--acc) 30%,transparent)}#mic.busy{opacity:.6;animation:micb 1s ease-in-out infinite}@keyframes micb{50%{opacity:1}}#mic svg{width:24px;height:24px}
 .pv{display:grid;gap:8px;margin-bottom:12px}.pv p{margin:0;font-size:15px}.pv a{color:var(--acc)}.pv-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}.pv-ok{color:var(--mute)}
 #upd{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;top:calc(10px + env(safe-area-inset-top));z-index:48;background:#13242e;color:#fff;border-radius:14px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px #0005;font-size:14px;line-height:1.3;border:1px solid #ffffff22}
@@ -1411,14 +1412,15 @@ async function micGo(mode){
  if(REC){REC.stop();return}
  if(!serverSTT||!window.FIN_VOICE||!FIN_VOICE.supported()){if(mode!==true||!dict||!$('#mic').classList.contains('live'))nativeMic();return}
  if(!navigator.onLine){toast('Para dictar necesitas internet. Sin conexión puedes escribirlo.');return}
- const pre=$('#q').value?$('#q').value.trim()+' ':'';
+ const pre=$('#q').value?$('#q').value.trim()+' ':'';const q=$('#q');let stopLive=()=>{};
+ const hints=[...S.cuentas.map(c=>c.nombre),...S.deudas.map(d=>d.nombre),...S.bolsillos.map(b=>b.nombre),...fuentes().map(f=>f.nombre),...S.fijos.map(f=>f.nombre)].filter(Boolean).join(', ');
  try{
   REC=FIN_VOICE.record({manual:mode===true,onLevel:l=>$('#mic').style.setProperty('--lv',l.toFixed(2))});micUI('live');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
-  const blob=await REC.done;REC=null;micBusy=true;micUI('busy');
-  const hints=[...S.cuentas.map(c=>c.nombre),...S.deudas.map(d=>d.nombre),...S.bolsillos.map(b=>b.nombre),...fuentes().map(f=>f.nombre),...S.fijos.map(f=>f.nombre)].filter(Boolean).join(', ');
-  const text=await FIN_VOICE.transcribe(blob,hints);
-  if(text){$('#q').value=(pre+text).trim();submitQ()}else toast('No te escuché bien. Toca el micrófono y vuelve a intentarlo.');
- }catch(e){REC=null;const c=e&&e.code;
+  if(FIN_VOICE.live)stopLive=FIN_VOICE.live(REC,hints,t=>{if(!REC)return;q.value=(pre+t).trim()+' …';q.classList.add('interim')});
+  const blob=await REC.done;REC=null;stopLive();micBusy=true;micUI('busy');
+  const text=await FIN_VOICE.transcribe(blob,hints);q.classList.remove('interim');
+  if(text){q.value=(pre+text).trim();submitQ()}else{q.value=pre.trim();toast('No te escuché bien. Toca el micrófono y vuelve a intentarlo.')}
+ }catch(e){REC=null;stopLive();q.classList.remove('interim');if(/ …$/.test(q.value))q.value=pre.trim();const c=e&&e.code;
   if(c==='denied')micPermHelp();
   else if(c==='nomic')toast('No encontré un micrófono en este dispositivo.');
   else if(c==='offline')toast('Para dictar necesitas internet. Sin conexión puedes escribirlo.');

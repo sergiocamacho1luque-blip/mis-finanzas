@@ -198,7 +198,7 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       let ac = null; try { ac = AC ? new AC() : null; } catch (_) {}
       if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
-      let mr = null, stream = null, iv = 0, stopped = false, forceStop = null, manualStop = false;
+      let mr = null, stream = null, iv = 0, stopped = false, forceStop = null, manualStop = false, chunks = [], recType = '';
       const done = (async () => {
         const base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 } };
         try { stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ voiceIsolation: true }, base) }); }
@@ -227,12 +227,12 @@
             }
           } catch (_) { recStream = stream; gate = null; }
         }
-        const mime = pickMime(); const chunks = [];
+        const mime = pickMime();
         try { mr = mime ? new MediaRecorder(recStream, { mimeType: mime }) : new MediaRecorder(recStream); }
         catch (_) { recStream = stream; gate = null; mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
         mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
         const ended = new Promise((res) => { mr.onstop = res; });
-        mr.start(250);
+        mr.start(250); recType = (mr.mimeType || mime || 'audio/webm').split(';')[0];
         const t0 = performance.now(), MAX = opts.manual ? 60000 : 25000; let spoke = false, lastVoice = t0, floor = null, peak = 0;
         const stopNow = (byUser) => { if (byUser) manualStop = true; if (forceStop === null) return; forceStop = null; clearInterval(iv); try { mr.state !== 'inactive' && mr.stop(); } catch (_) {} };
         forceStop = stopNow;
@@ -259,7 +259,22 @@
         out.spoke = !an || spoke || manualStop || peak > 0.02; // sin voz detectada no se envía (evita textos inventados)
         return out;
       })();
-      return { done, manual: !!opts.manual, stop: () => { if (forceStop) forceStop(true); else { stopped = true; manualStop = true; } } };
+      // snapshot(): lo grabado hasta ahora (para mostrar el texto mientras hablas)
+      return { done, manual: !!opts.manual, snapshot: () => (chunks.length ? new Blob(chunks, { type: recType || 'audio/webm' }) : null), stop: () => { if (forceStop) forceStop(true); else { stopped = true; manualStop = true; } } };
+    },
+    // Muestra lo que vas diciendo mientras grabas: cada ~2,5 s transcribe lo grabado hasta ahora (máx. 3 veces por grabación).
+    live(rec, hints, onText) {
+      let busy = false, n = 0, off = false;
+      const tick = async () => {
+        if (off || busy || n >= 3 || !navigator.onLine) return;
+        const b = rec.snapshot && rec.snapshot(); if (!b || b.size < 6000) return;
+        busy = true; n++;
+        try { const t = await this.transcribe(b, hints, true); if (!off && t) onText(t); }
+        catch (e) { if (e && e.code === 'busy') off = true; }
+        busy = false;
+      };
+      const iv = setInterval(tick, 2500);
+      return () => { off = true; clearInterval(iv); };
     },
     // Toque = graba y se detiene sola; mantener presionado = graba hasta soltar (para lugares con mucho ruido).
     bindButton(btn, start) {
@@ -271,12 +286,13 @@
       btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('pointerleave', up);
       btn.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); return; } start(false); }, true);
     },
-    async transcribe(blob, hints) {
+    async transcribe(blob, hints, partial) {
       if (!navigator.onLine) throw voiceErr('offline');
       if (!sess) throw voiceErr('nosess');
       if (blob && blob.spoke === false) return '';
       const fd = new FormData(); fd.append('audio', blob, blob.type.includes('mp4') || blob.type.includes('aac') ? 'voz.m4a' : 'voz.webm');
       if (hints) fd.append('hints', String(hints).slice(0, 600));
+      if (partial) fd.append('partial', '1');
       const call = async () => fetch(SB_URL + '/functions/v1/transcribir', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (await token()) }, body: fd });
       let r; try { r = await call(); if (r.status === 401) { await refresh(); r = await call(); } } catch (_) { throw voiceErr('offline'); }
       const j = await r.json().catch(() => ({}));
