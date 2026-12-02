@@ -34,6 +34,9 @@ small,p,li,label,h1,h2,h3{overflow-wrap:break-word}
 [style*="white-space:nowrap"]{flex-shrink:0}
 [style*="display:flex"]>b:first-child,[style*="display:flex"]>span:first-child{min-width:0;overflow-wrap:anywhere}
 .kpi b{display:block;font-size:clamp(16px,5vw,20px)}
+.bxt{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:0 12px;text-align:left;font-size:15px;font-weight:600;color:var(--ink)}
+.bxt .bxl{flex:1;min-width:0}.bxt em{font-style:normal;color:var(--red);font-weight:600}.bxt b{flex:none;white-space:nowrap}.bxa{flex:none;width:18px;color:var(--acc);font-size:16px}
+.bxw{display:grid;gap:0;border-left:3px solid var(--line);padding-left:10px;margin-left:4px}
 input[type=date],input[type=month],input[type=time]{min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none;display:block}
 input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
 html{scroll-padding-top:64px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
@@ -843,7 +846,7 @@ function bAlerts(all){const A=[];for(const b of S.bolsillos){const s=bSaldo(b),o
 function plata(){const rows=[];const seen=new Set();
  for(const c of S.cuentas){if(c.tipo==='credito')continue;const sl=cuentaSaldo(c),bs=S.bolsillos.filter(b=>b.cuenta===c.id),bt=bs.reduce((a,b)=>a+bSaldo(b),0);seen.add(c.id);
   rows.push({id:c.id,nombre:c.nombre,tipo:c.tipo,disp:sl,known:sl!==null,bols:bs,total:(sl||0)+bt})}
- const orph=S.bolsillos.filter(b=>!b.cuenta||!seen.has(b.cuenta));if(orph.length)rows.push({id:'',nombre:'Sin plataforma',tipo:'otro',disp:null,known:true,bols:orph,total:orph.reduce((a,b)=>a+bSaldo(b),0),orphan:true});
+ const orph=S.bolsillos.filter(b=>!b.cuenta||!seen.has(b.cuenta));if(orph.length)rows.push({id:'',nombre:'Sin cuenta',tipo:'otro',disp:null,known:true,bols:orph,total:orph.reduce((a,b)=>a+bSaldo(b),0),orphan:true});
  rows.sort((a,b)=>b.total-a.total);return{rows,total:rows.reduce((a,r)=>a+r.total,0)}}
 function bolCard(b){const s=bSaldo(b),d=bOpen(b).reduce((a,o)=>a+o.rest,0),meta=+b.meta||0,plan=+b.aporteMes||0;let mt='';
  if(meta){const pct=Math.min(100,s/meta*100);let need='';if(b.metaFecha){const[y,mo]=b.metaFecha.split('-').map(Number),n=new Date(),left=(y-n.getFullYear())*12+(mo-1-n.getMonth());need=left>0&&s<meta?' · necesitas '+fmt((meta-s)/left)+'/mes':left<=0&&s<meta?' · ya llegó la fecha':''}
@@ -852,20 +855,26 @@ function bolCard(b){const s=bSaldo(b),d=bOpen(b).reduce((a,o)=>a+o.rest,0),meta=
   ${plan?`<p class="hint" style="margin:0">Plan: ${fmt(plan)} al mes · este mes llevas ${fmt(bAporteMes(b))}</p>`:''}
   ${d?`<p style="margin:0;color:var(--red);font-weight:600;font-size:14px">Debes devolverle ${fmt(d)}</p>`:''}
   <div class="row" style="justify-content:flex-start"><button type="button" class="pri" data-bm="aporte" data-b="${esc(b.id)}" style="min-height:38px">Meter</button><button type="button" class="ghost" data-bm="retiro" data-b="${esc(b.id)}" style="min-height:38px">Sacar</button>${d?`<button type="button" class="ghost" data-bm="devolucion" data-b="${esc(b.id)}" style="min-height:38px">Devolver</button>`:''}<button type="button" class="lnk" data-be="${esc(b.id)}" style="margin-inline-start:auto">Editar</button></div></div>`}
+let OPENB=new Set((()=>{try{return JSON.parse(localStorage.getItem('fin_openb')||'[]')}catch(_){return[]}})());
 function renderAhorros(){const L=S.bolsillos,PL=plata(),bt=L.reduce((a,b)=>a+bSaldo(b),0),deb=L.reduce((a,b)=>a+bOpen(b).reduce((x,o)=>x+o.rest,0),0),ap=L.reduce((a,b)=>a+bAporteMes(b),0),plan=L.reduce((a,b)=>a+(+b.aporteMes||0),0);
  const unk=PL.rows.filter(r=>!r.known).length;
  $('#b-kpis').innerHTML=[['Tienes en total',fmt(PL.total),unk?unk+(unk===1?' cuenta sin saldo':' cuentas sin saldo'):'entre cuentas y bolsillos'],['En bolsillos',fmt(bt),L.length+(L.length===1?' bolsillo':' bolsillos')],['Prestado por devolver',fmt(deb),deb?'sacado de tus bolsillos':'nada pendiente'],['Aportado este mes',fmt(ap),plan?'de '+fmt(plan)+' planeado':'']].map(([l,v,s])=>`<div class="kpi"><small>${l}</small><b>${v}</b><em>${esc(s)}</em></div>`).join('');
  const A=bAlerts(true).filter(a=>a[0]!=='info');$('#b-alerts').innerHTML=alertHTML(A);bindAlerts($('#b-alerts'),A);
- $('#b-list').innerHTML=PL.rows.length?PL.rows.map(r=>`<div class="card" style="margin-top:10px;display:grid;gap:6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span><small style="color:${ATC[r.tipo]};font-weight:800;font-size:13px;display:block">${esc(r.orphan?'Bolsillos':ATP[r.tipo]||'')}</small><b style="font-size:18px">${esc(r.nombre)}</b></span><b style="font-size:20px;white-space:nowrap">$${fmtN(r.total)}</b></div>
-  ${r.orphan?'':`<div style="display:flex;justify-content:space-between;align-items:center;gap:4px 8px;font-size:15px;flex-wrap:wrap"><span style="flex:1 1 auto;min-width:0">${r.bols.length?'Disponible (fuera de bolsillos)':'Disponible'}</span>${r.known?`<b>$${fmtN(r.disp)}</b>`:`<button type="button" class="lnk" data-cs="${esc(r.id)}" style="min-height:32px;color:var(--red)">¿Cuánto tiene? Agrégalo</button>`}</div>`}
-  ${r.bols.map(bolCard).join('')}</div>`).join(''):'<p class="empty">Agrega tus cuentas en Mi info con su saldo y crea aquí los bolsillos que tengas (por ejemplo los de Nu).</p>';
+ $('#b-list').innerHTML=PL.rows.length?PL.rows.map(r=>{const key=r.orphan?'__sin':r.id,open=OPENB.has(key),nb=r.bols.length,bs=r.bols.reduce((a,b)=>a+bSaldo(b),0),pres=r.bols.filter(b=>bDebe(b)>0).length,canB=!r.orphan&&r.tipo!=='efectivo';
+  return `<div class="card" style="margin-top:10px;display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span><small style="color:${ATC[r.tipo]};font-weight:800;font-size:13px;display:block">${esc(r.orphan?'Bolsillos sin cuenta asignada':ATP[r.tipo]||'')}</small><b style="font-size:18px">${esc(r.nombre)}</b></span><b style="font-size:20px;white-space:nowrap">$${fmtN(r.total)}</b></div>
+  ${r.orphan?'':`<div style="display:flex;justify-content:space-between;align-items:center;gap:4px 8px;font-size:15px;flex-wrap:wrap"><span style="flex:1 1 auto;min-width:0">${nb?'Disponible (fuera de bolsillos)':'Disponible'}</span>${r.known?`<b>$${fmtN(r.disp)}</b>`:`<button type="button" class="lnk" data-cs="${esc(r.id)}" style="min-height:32px;color:var(--red)">¿Cuánto tiene? Agrégalo</button>`}</div>`}
+  ${nb?`<button type="button" class="bxt" data-bx="${esc(key)}" aria-expanded="${open}"><span class="bxa" aria-hidden="true">${open?'▾':'▸'}</span><span class="bxl">${open?'Ocultar bolsillos':'Desplegar bolsillos'} (${nb})${pres&&!open?` <em>· ${pres} con plata prestada</em>`:''}</span><b>$${fmtN(bs)}</b></button>`:''}
+  ${open?`<div class="bxw">${r.bols.map(bolCard).join('')}${canB?`<button type="button" class="lnk" data-bn="${esc(r.id)}" style="justify-self:start">+ Nuevo bolsillo en ${esc(r.nombre)}</button>`:''}</div>`:''}
+  ${!nb&&canB?`<button type="button" class="lnk" data-bn="${esc(r.id)}" style="justify-self:start;min-height:34px">+ Agregar un bolsillo a esta cuenta</button>`:''}</div>`}).join(''):'<p class="empty">Agrega tus cuentas en Mi info con su saldo y crea aquí los bolsillos que tengas (por ejemplo los de Nu).</p>';
+ $$('[data-bx]').forEach(x=>x.onclick=()=>{const k=x.dataset.bx;OPENB.has(k)?OPENB.delete(k):OPENB.add(k);try{localStorage.setItem('fin_openb',JSON.stringify([...OPENB]))}catch(_){}renderAhorros()});
+ $$('[data-bn]').forEach(x=>x.onclick=()=>openBols(null,x.dataset.bn));
  $$('[data-cs]').forEach(x=>x.onclick=()=>openCuenta(S.cuentas.find(c=>c.id===x.dataset.cs)));
  $$('[data-bm]').forEach(x=>x.onclick=()=>{const b=S.bolsillos.find(y=>y.id===x.dataset.b);openBMov({accion:x.dataset.bm,bolsillo:b.id,monto:x.dataset.bm==='devolucion'?bDebe(b):x.dataset.bm==='aporte'&&+b.aporteMes?Math.max(0,b.aporteMes-bAporteMes(b))||'':''})});
  $$('[data-be]').forEach(x=>x.onclick=()=>openBols(S.bolsillos.find(y=>y.id===x.dataset.be)))}
-function openBols(b){F={kind:'bols',old:b||null};const s=b?bSaldo(b):0;
+function openBols(b,cid){F={kind:'bols',old:b||null};const s=b?bSaldo(b):0;const accs=S.cuentas.filter(c=>c.tipo!=='credito'&&c.tipo!=='efectivo');const sel=b?b.cuenta:(cid||'');
  openSheet(`<h3>${b?'Editar bolsillo':'Nuevo bolsillo'}</h3>
+ <label>¿A qué cuenta o entidad pertenece?<select id="fo-c"><option value="">${accs.length?'— Elige la cuenta —':'— Ninguna —'}</option>${accs.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.nombre)}${c.entidad&&!norm(c.nombre).includes(norm(c.entidad))?' · '+esc(c.entidad):''}</option>`).join('')}${b&&b.cuenta&&!accs.some(c=>c.id===b.cuenta)?`<option value="${esc(b.cuenta)}" selected>${esc(accName(b.cuenta))}</option>`:''}</select><span class="hint" style="margin:0">Así quedan organizados dentro de su cuenta. ¿No está la tuya? Agrégala en Mi info → Medios de pago.</span></label>
  <label>Nombre del bolsillo<input id="fo-n" value="${esc(b?b.nombre:'')}" placeholder="Ej: Viaje, Emergencias, Cámara nueva" ${b?'':'autofocus'}></label>
- <label>¿En qué plataforma o cuenta está?<select id="fo-c"><option value="">— Ninguna —</option>${accOpts(b&&b.cuenta)}</select></label>
  <label>¿Cuánto tiene hoy?<input id="fo-s" data-money inputmode="numeric" value="${s?'$'+fmtI(s):''}"></label>
  <div class="f2e"><label>Meta (opcional)<input id="fo-m" data-money inputmode="numeric" value="${b&&b.meta?'$'+fmtI(b.meta):''}"></label><label>¿Para cuándo? (opcional)<input type="month" id="fo-f" value="${esc(b&&b.metaFecha||'')}"></label></div>
  <label>¿Cuánto le puedes meter al mes? (opcional)<input id="fo-a" data-money inputmode="numeric" value="${b&&b.aporteMes?'$'+fmtI(b.aporteMes):''}"></label>
@@ -1245,9 +1254,10 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
   const list=old?CATS.map(x=>x.id===old.id?c:x):(()=>{const L=[...CATS];const oi=L.findIndex(x=>x.id===(F.tipo==='ingreso'?'otros_i':'otros'));L.splice(oi<0?L.length:oi,0,c);return L})();
   closeSheet();await saveCats(list);toast('Categoría guardada')}
  else if(k==='bols'){const nombre=$('#fo-n').value.trim();if(!nombre){toast('Ponle un nombre.');return}
+  if(!$('#fo-c').value&&S.cuentas.some(c=>c.tipo!=='credito'&&c.tipo!=='efectivo')){toast('Elige a qué cuenta pertenece el bolsillo.');$('#fo-c').focus();return}
   const old=F.old,sv=digits($('#fo-s').value);const d={nombre,cuenta:$('#fo-c').value,meta:digits($('#fo-m').value),metaFecha:$('#fo-f').value||'',aporteMes:digits($('#fo-a').value)};
   if(!old||sv!==Math.round(bSaldo(old))){d.saldoBase=sv;d.baseTs=Date.now()}else{d.saldoBase=old.saldoBase||0;d.baseTs=old.baseTs||0}
-  closeSheet();await put('bolsillos',old&&old.id,d);toast('Bolsillo guardado')}
+  closeSheet();if(d.cuenta){OPENB.add(d.cuenta);try{localStorage.setItem('fin_openb',JSON.stringify([...OPENB]))}catch(_){}}await put('bolsillos',old&&old.id,d);toast('Bolsillo guardado en '+(d.cuenta?accName(d.cuenta):'Bolsillos sin cuenta'))}
  else if(k==='bmov'){const monto=digits($('#fb-m').value);if(!monto){toast('Escribe el monto.');return}
   const bid=$('#fb-b').value,b=S.bolsillos.find(x=>x.id===bid)||{nombre:'un bolsillo por identificar'};
   const base={tipo:'bolsillo',bolsillo:bid,cuenta:$('#fb-c').value,fecha:$('#fb-f').value||today(),nota:$('#fb-n').value.trim(),creado:F.creado||Date.now()};if(F.prueba){base.prueba=true;base.expira=F.expira||Date.now()+TTL}
