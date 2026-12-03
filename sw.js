@@ -2,7 +2,7 @@
    - Con internet: siempre carga la versión más reciente de la app (red primero, con espera máxima de 3,5 s).
    - Sin internet o red muy lenta: abre con la copia guardada.
    - Al instalar una versión nueva descarga los archivos directo del servidor (sin copias viejas del navegador). */
-const VERSION = 'v31-2026-12-03';
+const VERSION = 'v32-2026-12-03';
 const CACHE = 'mis-finanzas-' + VERSION;
 const SHELL = ['./', './index.html', './store.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png', './icon-180.png', './split.html', './viajes.html', './ui.css', './numeros.js', './politica-privacidad.html'];
 
