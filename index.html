@@ -1357,13 +1357,14 @@ function nameScore(nombre,kw,t){let best=0;const n=norm(nombre).trim();if(n.leng
  for(const k of String(kw||'').split(',').map(s=>norm(s.trim())).filter(s=>s.length>=3))if(t.includes(k))best=Math.max(best,k.length+50);
  const tok=n.split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!STOPW.has(w));if(tok.length){const hit=tok.filter(w=>new RegExp('(^|[^a-z0-9])'+esr(w)+'([^a-z0-9]|$)').test(t));
   if(hit.length&&hit.length/tok.length>=0.5&&hit.some(w=>w.length>=4))best=Math.max(best,hit.reduce((q,w)=>q+w.length,0))}return best}
-function parseQ2(raw){const t=norm(raw);let monto=0,rest=t;const num=x=>parseFloat(x.replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));
+function parseQ2(raw){const t=norm(raw),tN=S.bolsillos.reduce((s,b)=>{const n=norm(b.nombre);return n?s.split(n).join(' '):s},t);let monto=0,rest=t;const num=x=>parseFloat(x.replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));
  rest=rest.replace(/(\d+(?:[.,]\d+)?)\s*(?:millones|millon|palos?)\b/g,(_,n)=>{monto+=num(n)*1e6;return ' '});
  rest=rest.replace(/(\d+(?:[.,]\d+)?)\s*(?:mil|k|lucas?)\b/g,(_,n)=>{monto+=num(n)*1e3;return ' '});
  if(!monto){const u4=new Set(S.cuentas.map(c=>String(c.ult4||'')).filter(Boolean));let best=0;const re=/(^|[^a-z0-9])(\d{1,3}(?:[.,]\d{3})+|\d+)(?=$|[^a-z0-9])/g;let mm;while((mm=re.exec(rest))){const raw=mm[2];if(u4.has(raw))continue;const v=parseInt(raw.replace(/[.,]/g,''),10);if(v>best)best=v}monto=best;if(monto&&monto<1000&&!/pesos|\d{4}/.test(rest))monto*=1000}
  {const loose=/\b(bolsillo|bolsillos|cajita|apartado)\b/.test(t);const bsc=b=>{const n=norm(b.nombre);if(t.includes(n))return 1000+n.length;const s=nameScore(b.nombre,'',t);if(s)return s;if(!loose)return 0;let q=0;for(const w of n.split(/[^a-z0-9]+/))if(w.length>=4&&!STOPW.has(w)&&new RegExp('(^|[^a-z0-9])'+esr(w)+'([^a-z0-9]|$)').test(t))q+=w.length;return q};
   const bR=S.bolsillos.map(b=>[b,bsc(b)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);const bol=bR.length&&!(bR.length>1&&bR[0][1]===bR[1][1])?bR[0][0]:null;
-  const verbB=/\b(saque|retire|tome|use|meti|ahorre|guarde|pase|aporte|devolvi|reintegre|repuse|le meti|le saque)\b/.test(t);
+  const depV=/\b(deposite|deposito|depositar|depositamos|consigne|ingrese)\b/.test(tN);
+  const verbB=depV||/\b(saque|retire|tome|use|meti|ahorre|guarde|pase|aporte|devolvi|reintegre|repuse|le meti|le saque)\b/.test(t);
   if((bol&&verbB)||/\b(bolsillo|cajita)\b/.test(t)){
    {// dirección: ¿sale de un bolsillo o de una cuenta? ¿entra a un bolsillo o a una cuenta?
     const d0=new Date();if(/\bayer\b/.test(t))d0.setDate(d0.getDate()-1);
@@ -1405,7 +1406,7 @@ function parseQ2(raw){const t=norm(raw);let monto=0,rest=t;const num=x=>parseFlo
   if(c.entidad&&t.includes(norm(c.entidad)))s+=2;if(c.franquicia){const f=norm(c.franquicia);if(t.includes(f)||(f==='mastercard'&&/\bmaster\b/.test(t))||(f==='american express'&&/\bamex\b/.test(t))||(f==='diners club'&&/\bdiners\b/.test(t)))s+=2}if(s&&c.tipo==='credito'&&/tarjeta|credito/.test(t))s+=1;if(s&&c.tipo==='debito'&&/ahorro|debito|cuenta/.test(t))s+=1;return s};
  const ranked=S.cuentas.map(c=>[c,score(c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
  const acc=ranked.length?(ranked.length>1&&ranked[0][1]===ranked[1][1]?null:ranked[0][0]):(/\b(efectivo|cash|billete)\b/.test(t)?S.cuentas.find(c=>c.tipo==='efectivo'):null);
- let tipo='gasto';if(/\b(recibi|me pagaron|me pago|me consignaron|me consigno|me llego|me llegaron|me entro|me entraron|entraron|llegaron|me cayo|me cayeron|ingreso|ingresaron|gane|cobre|salario|sueldo|me transfirieron|me transfirio|me depositaron|me giraron|me mandaron|me enviaron|me devolvieron|me devolvio|me reembolsaron|me reintegraron|me regalaron|me abonaron|vendi)\b/.test(t))tipo='ingreso';
+ let tipo='gasto';if(/\b(recibi|me pagaron|me pago|me consignaron|me consigno|me llego|me llegaron|me entro|me entraron|entraron|llegaron|me cayo|me cayeron|ingreso|ingresaron|gane|cobre|salario|sueldo|me transfirieron|me transfirio|me depositaron|me giraron|me mandaron|me enviaron|me devolvieron|me devolvio|me reembolsaron|me reintegraron|me regalaron|me abonaron|vendi)\b/.test(t)||(/\b(deposito|depositos|deposite|depositaron|depositamos|depositan|ingrese|ingresaron|consignacion|hice un deposito|hicieron un deposito)\b/.test(tN)&&!/\b(pague|pagamos|pagar|cancele|abone a|le deposite a|le consigne a)\b/.test(t)))tipo='ingreso';
 if(!/\bme abonaron\b/.test(t)&&(/\babon/.test(t)||/pague\s+(?:la |el |a la |al )?(?:tarjeta|cuota|deuda|credito|prestamo)/.test(t)||/\b(?:a la|al)\s+(?:tarjeta|deuda|credito|prestamo)/.test(t)||(deu&&/\b(pague|pago|a la|al)\b/.test(t)&&!/\bcon\b/.test(t))))tipo='pago';
  const accs=ranked.map(x=>x[0]);let cuenta=acc?acc.id:'',deuda='';
  if(tipo==='pago'){deuda=deu?deu.id:'';if(!deuda){const l=S.deudas.find(d=>d.cuenta&&accs.some(c=>c.id===d.cuenta));if(l)deuda=l.id}if(!deuda&&S.deudas.length===1)deuda=S.deudas[0].id;
