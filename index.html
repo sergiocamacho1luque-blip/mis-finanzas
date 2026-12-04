@@ -53,6 +53,9 @@ header{background:var(--head);color:#eef6f8;padding:calc(18px + env(safe-area-in
 header .mes{font-size:14px;opacity:.75;margin:0;padding-inline-end:230px}
 header .big{font-size:clamp(36px,9vw,52px);font-weight:800;line-height:1.05;margin:4px 0 2px;white-space:nowrap}
 header .big.neg{color:#ff8a8a}
+header .hpick{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;min-height:34px;max-width:100%;padding:0 12px 0 14px;border-radius:999px;border:1px solid #ffffff40;background:#ffffff14;color:#eef6f8;font-size:14px;font-weight:700;cursor:pointer}
+header .hpick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hsel{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:1px solid var(--line);border-radius:14px;cursor:pointer}.hsel input,.hsel input[type=radio]{width:22px;height:22px;min-height:0;padding:0;border:0;flex:none;accent-color:var(--acc)}.hsel span{flex:1;min-width:0;overflow-wrap:anywhere}.hsel b{flex:none}.hsel:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
 header .sub{font-size:14px;opacity:.75;margin:0 0 14px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .trio div{background:#ffffff14;border-radius:12px;padding:8px 10px}
@@ -270,6 +273,7 @@ body.oculto input:focus{filter:none}
   <p class="brand"><a href="#apps" class="tomenu" aria-label="Volver al menú">‹ Menú</a>Finanzas <span>by Rayito</span></p>
   <p class="mes" id="h-mes">Este mes</p>
   <button type="button" id="syncpill" style="display:inline-flex;align-items:center;gap:6px;border:0;background:#ffffff14;color:#eef6f8;border-radius:999px;padding:2px 10px;font-size:12px;min-height:26px;margin:4px 0 0;cursor:pointer"><i style="width:8px;height:8px;border-radius:50%;background:#7cc7e0;display:inline-block"></i><span>Cargando…</span></button>
+  <button type="button" id="h-pick" class="hpick" aria-label="Elegir tu saldo principal"><span id="h-lbl">Todas mis cuentas</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
   <p class="big" id="h-bal">$0</p>
   <p class="sub" id="h-sub">Dinero disponible en tus cuentas, sin contar bolsillos</p>
   <div class="trio"><div><small>Ingresos</small><b id="h-in">$0</b></div><div><small>Gastos</small><b id="h-ga">$0</b></div><div><small>Pagos deudas</small><b id="h-pg">$0</b></div></div>
@@ -652,8 +656,20 @@ let RC='';
 
 function renderHead(){const t=sums(S.movs.filter(m=>monthKey(m.fecha)===thisMonth()));const bal=t.i-t.g-t.p;
  $('#h-mes').textContent=cap(new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'}));
- {const PLh=plata(),unkh=PLh.rows.filter(r=>!r.orphan&&!r.known).length;$('#h-bal').textContent=fmt(PLh.disp);$('#h-bal').classList.toggle('neg',PLh.disp<0);
- $('#h-sub').textContent='Dinero disponible en tus cuentas, sin contar bolsillos'+(unkh?' · falta el saldo de '+unkh+(unkh===1?' cuenta':' cuentas'):'')+' · Balance del mes: '+fmt(bal)+(preYM(thisMonth())?' · Mes de preparación: la app empieza a contar el '+dmes(INI())+'.':'')}$('#h-in').textContent=fmt(t.i);$('#h-ga').textContent=fmt(t.g);$('#h-pg').textContent=fmt(t.p)}
+ {const PLh=plata(),HS=hSel().filter(id=>PLh.rows.some(r=>!r.orphan&&r.id===id)),RS=HS.length?PLh.rows.filter(r=>HS.includes(r.id)):PLh.rows.filter(r=>!r.orphan),val=RS.reduce((a,r)=>a+(r.disp||0),0),unkh=RS.filter(r=>!r.known).length;$('#h-bal').textContent=fmt(val);$('#h-bal').classList.toggle('neg',val<0);
+ $('#h-lbl').textContent=HS.length?RS.map(r=>r.nombre).join(' + '):'Todas mis cuentas';
+ $('#h-sub').textContent=(HS.length?'Disponible '+(HS.length===1?'en esta cuenta':'en estas cuentas'):'Dinero disponible en tus cuentas')+', sin contar bolsillos'+(unkh?' · falta el saldo de '+unkh+(unkh===1?' cuenta':' cuentas'):'')+' · Balance del mes: '+fmt(bal)+(preYM(thisMonth())?' · Mes de preparación: la app empieza a contar el '+dmes(INI())+'.':'')}$('#h-in').textContent=fmt(t.i);$('#h-ga').textContent=fmt(t.g);$('#h-pg').textContent=fmt(t.p)}
+function hSel(){try{return JSON.parse(localStorage.getItem('fin_hsel')||'[]')||[]}catch(_){return[]}}
+function openHPick(){const PL=plata(),R=PL.rows.filter(r=>!r.orphan),cur=hSel();F={kind:'hpick'};
+ openSheet(`<h3>Elige tu saldo principal</h3><p class="hint" style="margin:-6px 0 0">Es el que verás en grande cada vez que abras la app.</p>
+ <label class="hsel"><input type="radio" name="hp" value="all" ${cur.length?'':'checked'}><span><b>Todas mis cuentas</b><br><small class="hint">La suma de todo lo disponible, sin bolsillos</small></span><b>${fmt(PL.disp)}</b></label>
+ <p class="hint" style="margin:4px 0 0;font-weight:700">O elige una o varias cuentas:</p>
+ ${R.map(r=>`<label class="hsel"><input type="checkbox" data-hc="${esc(r.id)}" ${cur.includes(r.id)?'checked':''}><span>${esc(r.nombre)}${r.bols.length?`<br><small class="hint">sin sus ${r.bols.length} bolsillos</small>`:''}</span><b>${r.known?fmt(r.disp):'<small class="hint">sin saldo</small>'}</b></label>`).join('')}
+ <p class="hint" id="hp-tot" style="margin:0"></p>
+ <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button type="button" class="pri" id="hp-ok">Mostrar</button></div>`);
+ const up=()=>{const ids=$$('[data-hc]:checked').map(x=>x.dataset.hc);if(ids.length)$('[name=hp]').checked=false;else $('[name=hp]').checked=true;const v=R.filter(r=>ids.includes(r.id)).reduce((a,r)=>a+(r.disp||0),0);$('#hp-tot').textContent=ids.length?'Se mostrará '+fmt(v)+' ('+R.filter(r=>ids.includes(r.id)).map(r=>r.nombre).join(' + ')+')':'Se mostrará '+fmt(PL.disp)+' (todas tus cuentas)'};
+ $$('[data-hc]').forEach(x=>x.onchange=up);$('[name=hp]').onchange=()=>{$$('[data-hc]').forEach(x=>x.checked=false);up()};up();
+ $('#hp-ok').onclick=()=>{const ids=$$('[data-hc]:checked').map(x=>x.dataset.hc);try{localStorage.setItem('fin_hsel',JSON.stringify(ids))}catch(_){}closeSheet();renderAll()}}
 function alertHTML(A){return A.map((a,i)=>a[3]?`<div class="al ${a[0]}" style="flex-wrap:wrap"><i></i><span style="flex:1;min-width:60%">${esc(a[1])}</span><span class="row" style="width:100%;justify-content:flex-end"><button type="button" class="ghost" data-a2="${i}" style="min-height:38px;border-color:currentColor">${esc(a[5]||'')}</button><button type="button" class="pri" data-a="${i}" style="min-height:38px">${esc(a[3])}</button></span></div>`:`<button type="button" class="al ${a[0]}" data-a="${i}"><i></i><span>${esc(a[1])}</span></button>`).join('')}
 function bindAlerts(root,A){root.querySelectorAll('[data-a]').forEach(b=>{const f=A[+b.dataset.a][2];if(f)b.onclick=f;else b.style.cursor='default'});root.querySelectorAll('[data-a2]').forEach(b=>{const f=A[+b.dataset.a2][4];if(f)b.onclick=f;else b.hidden=true})}
 let ALX=false,PX=false,MVN=40,RAWM=[];
@@ -1526,6 +1542,7 @@ claude.use('db').then(d=>{db=d;if(!d){clearTimeout(timer);banner('Inicia sesión
 <script>
 {
 const $=s=>document.querySelector(s);
+$('#h-pick').onclick=openHPick;
 $('#syncpill').onclick=()=>{window.FIN_SYNC&&FIN_SYNC.now()};
 $('#acc-now').onclick=()=>{FIN_SYNC.now();};
 const doOut=b=>{const n=FIN_SYNC.status().t;if(/por subir|pendientes/.test(n)&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tienes datos sin subir. Toca otra vez para salir igual';return}if(b.dataset.c!=='2'&&b.dataset.c!=='1'){b.dataset.c='2';b.textContent='¿Seguro? Toca otra vez para cerrar sesión';setTimeout(()=>{if(b.isConnected&&b.dataset.c==='2'){b.dataset.c='';b.textContent='Cerrar sesión'}},5000);return}FIN_SYNC.logout()};
