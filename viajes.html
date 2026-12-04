@@ -51,6 +51,19 @@
 .ex .tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.3}
 .ex .tx small{color:var(--mute);font-size:13px}
 .ex .am{flex:none;font-weight:800}
+.lnk{background:none;border:0;padding:0;color:var(--sea);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.ex .am small{display:block;font-weight:600;font-size:12px;color:var(--mute);text-align:end}
+.vtog{display:flex;gap:4px;background:#ffffff1f;border-radius:999px;padding:3px;margin-bottom:6px}
+.vtog button{flex:1;min-height:36px;border:0;border-radius:999px;background:none;color:#eef6f8;font-weight:700;font-size:14px;padding:0 10px}
+.vtog button[aria-pressed=true]{background:#fff;color:#123}
+.vnote{margin:0 0 10px;font-size:13px;opacity:.8;overflow-wrap:anywhere}
+.alert.rsm{display:block;width:100%;text-align:start;border:0;font:inherit;font-size:14px;cursor:pointer}
+.rs{display:grid;gap:12px}.rs .big{display:grid;gap:2px;text-align:center;padding:14px;border-radius:16px;background:var(--seabg)}
+.rs .big b{font-size:30px;line-height:1.1}.rs .big .res{font-weight:800;font-size:16px}
+.rs .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.rs .tri div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:2px;min-width:0}
+.rs .tri small{color:var(--mute);font-size:12px;font-weight:700}.rs .tri b{font-size:18px;overflow-wrap:anywhere}.rs .tri em{font-style:normal;font-size:12px;color:var(--mute)}
+.rs h4{margin:6px 0 0;font-size:15px}.rs .ln{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}.rs .ln span{min-width:0;overflow-wrap:anywhere}
 .ctiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:359px){.ctiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ctiles button{border:1px solid var(--line);background:var(--bg);border-radius:14px;min-height:64px;display:grid;place-items:center;gap:2px;font-size:13px;font-weight:600;padding:6px 4px;line-height:1.15}
@@ -96,7 +109,7 @@
     <div id="t-alerts"></div>
     <h2>¿En qué se va la plata?</h2><div class="card" id="t-cats"></div>
     <h2>Gastos del viaje</h2><div id="t-list"></div>
-    <h2>Opciones del viaje</h2><div class="card row" style="flex-wrap:wrap"><button type="button" class="btn ghost" id="t-edit">Editar viaje</button><button type="button" class="btn ghost" id="t-share">Compartir resumen</button><button type="button" class="btn danger" id="t-del">Borrar viaje</button></div>
+    <h2>Opciones del viaje</h2><div class="card row" style="flex-wrap:wrap"><button type="button" class="btn ghost" id="t-edit">Editar viaje</button><button type="button" class="btn" id="t-rsm">🏁 Ver resumen del viaje</button><button type="button" class="btn ghost" id="t-share">Compartir resumen</button><button type="button" class="btn danger" id="t-del">Borrar viaje</button></div>
   </section>
 </main>
 
@@ -113,8 +126,23 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const hoy=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let tt=0;function toast(m,ms=3400){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)}
-const MONEDAS=[['COP','Peso colombiano'],['USD','Dólar'],['EUR','Euro'],['MXN','Peso mexicano'],['PEN','Sol peruano'],['BRL','Real'],['ARS','Peso argentino'],['CLP','Peso chileno'],['GBP','Libra']];
-const fmtC=(n,c)=>{if(!c||c==='COP')return (n<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-CO');try{return new Intl.NumberFormat('es-CO',{style:'currency',currency:c||'COP',maximumFractionDigits:['COP','CLP','ARS'].includes(c||'COP')?0:2,minimumFractionDigits:0}).format(Math.round((n||0)*100)/100)}catch(_){return '$'+Math.round(n||0).toLocaleString('es-CO')}};
+const MONEDAS=[['COP','Peso colombiano'],['USD','Dólar'],['EUR','Euro'],['MXN','Peso mexicano'],['PEN','Sol peruano'],['BRL','Real brasileño'],['ARS','Peso argentino'],['CLP','Peso chileno'],['GBP','Libra esterlina'],['CAD','Dólar canadiense'],['AUD','Dólar australiano'],['JPY','Yen'],['CHF','Franco suizo'],['CNY','Yuan'],['DOP','Peso dominicano'],['CRC','Colón costarricense'],['UYU','Peso uruguayo'],['BOB','Boliviano'],['GTQ','Quetzal'],['THB','Baht']];
+const monOpts=sel=>MONEDAS.map(([k,n])=>`<option value="${k}" ${sel===k?'selected':''}>${k} · ${n}</option>`).join('');
+// tasas de cambio: se actualizan solas con internet y se guardan para usarlas sin conexión
+const FX={r:null,ts:0,
+ load(){try{const j=JSON.parse(localStorage.getItem('fin_fx')||'null');if(j&&j.rates){this.r=j.rates;this.ts=+j.ts||0}}catch(_){}},
+ async refresh(force){if(!navigator.onLine)return;if(!force&&this.r&&Date.now()-this.ts<3*36e5)return;
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);const res=await fetch('https://open.er-api.com/v6/latest/USD',{signal:ctl.signal,cache:'no-store'});clearTimeout(tm);const j=await res.json();
+   if(j&&j.result==='success'&&j.rates&&j.rates.COP){this.r=j.rates;this.ts=Date.now();try{localStorage.setItem('fin_fx',JSON.stringify({rates:j.rates,ts:this.ts}))}catch(_){}if(typeof render==='function'&&T.length)render()}}catch(_){}},
+ rate(a,b){if(!a||!b||a===b)return 1;const r=this.r;return r&&r[a]&&r[b]?r[b]/r[a]:0},
+ when(){if(!this.ts)return '';const d=new Date(this.ts),h=Date.now()-this.ts<20*36e5&&new Date().getDate()===d.getDate();return h?'tasa de hoy, '+d.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}):'tasa del '+d.toLocaleDateString('es-CO',{day:'numeric',month:'short'})+(navigator.onLine?'':' (sin internet)')}};
+FX.load();FX.refresh();addEventListener('online',()=>FX.refresh(true));
+const DEC0=['COP','CLP','ARS','JPY','CRC','PYG'];
+const r2=(n,c)=>DEC0.includes(c)?Math.round(n):Math.round(n*100)/100;
+const fmtR=(a,b,r)=>'1 '+a+' = '+(r>=100?Math.round(r).toLocaleString('es-CO'):r>=1?(Math.round(r*100)/100).toLocaleString('es-CO'):(Math.round(r*10000)/10000).toLocaleString('es-CO'))+' '+b;
+const MONW=[[/\bd[oó]lares? canadienses?\b/,'CAD'],[/\bd[oó]lares? australianos?\b/,'AUD'],[/\b(d[oó]lar(es)?|usd|gringos?)\b/,'USD'],[/\beuros?\b/,'EUR'],[/\bsoles\b/,'PEN'],[/\breales\b/,'BRL'],[/\bpesos? mexicanos?\b/,'MXN'],[/\bpesos? argentinos?\b/,'ARS'],[/\bpesos? chilenos?\b/,'CLP'],[/\bpesos? dominicanos?\b/,'DOP'],[/\bpesos? uruguayos?\b/,'UYU'],[/\blibras?\b/,'GBP'],[/\byenes?\b/,'JPY'],[/\bfrancos?\b/,'CHF'],[/\byuanes?\b/,'CNY'],[/\bquetzales?\b/,'GTQ'],[/\bcolones\b/,'CRC'],[/\bbolivianos\b/,'BOB'],[/\bbahts?\b/,'THB'],[/\b(pesos? colombianos?|lucas?)\b/,'COP']];
+const monDe=s=>{s=String(s||'').toLowerCase();for(const[re,c]of MONW)if(re.test(s))return c;return ''};
+const fmtC=(n,c)=>{if(!c||c==='COP')return (n<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-CO');try{return new Intl.NumberFormat('es-CO',{style:'currency',currency:c||'COP',maximumFractionDigits:DEC0.includes(c||'COP')?0:2,minimumFractionDigits:0}).format(Math.round((n||0)*100)/100)}catch(_){return '$'+Math.round(n||0).toLocaleString('es-CO')}};
 const CATS=[['alojamiento','Alojamiento','🏨'],['transporte','Transporte','✈️'],['comida','Comida y bebida','🍽️'],['actividades','Actividades','🎟️'],['compras','Compras','🛍️'],['otros','Otros','🧾']];
 const CK={alojamiento:/hotel|hostal|airbnb|alojam|caba[nñ]a|noche|hospedaje|glamping|camping/,transporte:/taxi|uber|didi|cabify|bus|vuelo|avi[oó]n|tiquete|tren|metro|gasolin|peaje|ferry|lancha|carro|moto|transporte|aeropuerto|parqueadero|bici/,comida:/almuerz|comida|cena|desayun|restaur|caf[eé]|tinto|mercado|super|snack|helado|cerve|trago|bar\b|agua|jugo|pizza|hambur|arepa|empanada|fruta/,actividades:/tour|entrada|museo|parque|buceo|snorkel|excursi|gu[ií]a|boleta|actividad|clase|spa|playa|kayak|caminata/,compras:/compr|regalo|souvenir|ropa|recuerdo|artesan|tienda|zapato|gafas/};
 const catOf=t=>{t=String(t||'').toLowerCase();for(const k in CK)if(CK[k].test(t))return k;return 'otros'};
@@ -130,25 +158,29 @@ function parseFrase(txt){const s=window.FIN_NUM?FIN_NUM.wordsToNumbers(String(tx
  const re=/(\d[\d.,]*)\s*(millones|mill[oó]n|mil|lucas?|luca|k\b|m\b)?/gi;let best=null,m;
  while((m=re.exec(s))){const v=parseMonto(m[1].replace(/[.,]$/,'')+' '+(m[2]||''));const sc=(m[2]?1e12:0)+v;if(!best||sc>best.sc)best={sc,v,txt:m[0]}}
  const monto=best?best.v:0;let titulo=best?s.replace(best.txt,' '):s;
- titulo=titulo.replace(/\b(pesos|d[oó]lares|euros|usd|lucas?|de plata)\b/gi,' ')
+ titulo=titulo.replace(/\b(pesos?( (colombianos?|mexicanos?|argentinos?|chilenos?|dominicanos?|uruguayos?))?|d[oó]lar(es)?( (canadienses?|australianos?))?|euros?|usd|soles|reales|libras?|yenes?|francos?|yuanes?|quetzales?|colones|bahts?|lucas?|de plata)\b/gi,' ')
   .replace(/^\s*(me\s+)?(gast[eé]|pagu[eé]|compr[eé]|fueron|fue|son|eran|anota|anotar)\s+/i,'')
   .replace(/^\s*(en|de|por)\s+((el|la|los|las|un|una)\s+)?/i,'')
   .replace(/\s+(en|de|por|y)\s*([,.;:!?¡¿]*)\s*$/i,'$2')
   .replace(/\s+([,.;:!?])/g,'$1').replace(/^[\s,.;:!?¡¿-]+|[\s,.;:!?¡¿-]+$/g,'').replace(/\s+/g,' ').trim();
- titulo=titulo?titulo[0].toUpperCase()+titulo.slice(1):'';return{monto,titulo,cat:catOf(s)}}
+ titulo=titulo?titulo[0].toUpperCase()+titulo.slice(1):'';const mw=monDe(s);return{monto,titulo,cat:catOf(s),mon:mw||(/\b(mil|millones|mill[oó]n|lucas?|pesos?)\b/i.test(String(txt||''))?'COP':'')}}
 
 // ---------- datos ----------
 let db=null,T=[],X=[],C=[],TID=null,LIM=25;
 const gastosDe=id=>X.filter(x=>x.viaje===id);
 const gastado=id=>gastosDe(id).reduce((a,x)=>a+(+x.monto||0),0);
+const VISTA=id=>{try{return localStorage.getItem('fin_vjvista_'+id)||'todo'}catch(_){return 'todo'}};
+const visibles=t=>gastosDe(t.id).filter(x=>VISTA(t.id)!=='durante'||!x.antes);
+const gOrig=x=>x.orig!=null?+x.orig:+x.monto;
 async function put(col,id,data){if(!db){toast('Inicia sesión para guardar.');throw 0}await db.collection(col).doc(id).set(data)}
 async function del(col,id){if(db)await db.collection(col).doc(id).delete()}
 function dias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
-function estado(t){const s=gastado(t.id),P=+t.presupuesto||0,pct=P?s/P:0,r={s,P,pct,queda:P-s};
- if(t.inicio&&t.fin){const total=dias(t.inicio,t.fin)+1,h=hoy();r.total=total;
-  if(h<t.inicio){r.fase='antes';r.faltan=dias(h,t.inicio);r.porDia=P/total}
-  else if(h>t.fin){r.fase='despues';r.prom=s/total}
-  else{r.fase='durante';r.dia=dias(t.inicio,h)+1;const restan=total-r.dia+1;r.porDia=Math.max(0,r.queda)/restan;r.ideal=P*(r.dia-1)/total+P/total;r.ritmo=s-r.ideal}}
+function estado(t,vista){const xs=gastosDe(t.id),A=xs.filter(x=>x.antes).reduce((a,x)=>a+(+x.monto||0),0),D=xs.filter(x=>!x.antes).reduce((a,x)=>a+(+x.monto||0),0),PT=+t.presupuesto||0,sd=vista==='durante';
+ const s=sd?D:A+D,P=sd?Math.max(0,PT-A):PT,pct=P?s/P:(s?2:0),r={s,P,pct,queda:P-s,A,D,PT,nA:xs.filter(x=>x.antes).length,nD:xs.filter(x=>!x.antes).length};
+ if(t.inicio&&t.fin){const total=dias(t.inicio,t.fin)+1,h=hoy(),PD=Math.max(0,PT-A);r.total=total;
+  if(h<t.inicio){r.fase='antes';r.faltan=dias(h,t.inicio);r.porDia=PD/total}
+  else if(h>t.fin){r.fase='despues';r.prom=D/total}
+  else{r.fase='durante';r.dia=dias(t.inicio,h)+1;const restan=total-r.dia+1;r.porDia=Math.max(0,PT-A-D)/restan;r.ideal=(sd?0:A)+PD*r.dia/total;r.ritmo=s-r.ideal}}
  return r}
 const tone=p=>p>1?'over':p>=.8?'warn':'ok';
 function fechas(t){if(!t.inicio)return 'Sin fechas';const f=d=>new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'});return t.fin?f(t.inicio)+' – '+f(t.fin):f(t.inicio)}
@@ -156,11 +188,11 @@ function fechas(t){if(!t.inicio)return 'Sin fechas';const f=d=>new Date(d+'T12:0
 // ---------- conexión con Finanzas personales ----------
 const SUBMAP={alojamiento:'aloj',transporte:'vuelos',actividades:'tours'};
 const movId=gid=>'vj-'+gid;
-const enCOP=(t,m)=>(!t.moneda||t.moneda==='COP')?Math.round(m):Math.round(m*(+t.tasa||0));
+const enCOP=(t,m,g)=>{if(!t.moneda||t.moneda==='COP')return Math.round(m);if(g&&g.mon==='COP'&&g.orig!=null)return Math.round(+g.orig);return Math.round(m*(+t.tasa||FX.rate(t.moneda,'COP')||0))};
 async function syncMov(t,g){if(!db||!t.enlazar)return;const ref=db.collection('movs').doc(movId(g.id));let prev=null;try{const sn=await ref.get();prev=sn.exists?sn.data():null}catch(_){}
  const otra=t.moneda&&t.moneda!=='COP';
- const d={tipo:'gasto',monto:enCOP(t,+g.monto),cat:'viajes',sub:SUBMAP[g.cat]||'',cuenta:g.cuenta||(prev&&prev.cuenta)||'',fecha:g.fecha,
-  nota:(t.emoji||'✈️')+' '+t.nombre+' · '+(g.titulo||catInfo(g.cat)[1])+(otra?' ('+fmtC(g.monto,t.moneda)+')':''),creado:prev&&prev.creado||g.creado||Date.now(),viaje:t.id,viajeGasto:g.id};
+ const om=g.mon&&g.mon!==t.moneda;const d={tipo:'gasto',monto:enCOP(t,+g.monto,g),cat:'viajes',sub:SUBMAP[g.cat]||'',cuenta:g.cuenta||(prev&&prev.cuenta)||'',fecha:g.fecha,
+  nota:(t.emoji||'✈️')+' '+t.nombre+' · '+(g.titulo||catInfo(g.cat)[1])+(om&&g.mon!=='COP'?' ('+fmtC(g.orig,g.mon)+')':otra?' ('+fmtC(g.monto,t.moneda)+')':''),creado:prev&&prev.creado||g.creado||Date.now(),viaje:t.id,viajeGasto:g.id};
  if(prev){for(const k of ['desdeBolsillo','recordatorio','recKey'])if(prev[k]!==undefined)d[k]=prev[k]}
  await ref.set(d)}
 async function unsyncMov(gid){if(!db)return;try{const ref=db.collection('movs').doc(movId(gid));const sn=await ref.get();if(sn.exists)await ref.delete()}catch(_){}}
@@ -175,12 +207,14 @@ $('#fab').onclick=()=>TID?openGasto():openViaje();
 // ---------- pintar ----------
 function render(){const t=TID&&T.find(x=>x.id===TID);$('#v-list').hidden=!!t;$('#v-trip').hidden=!t;$('#back').textContent=t?'‹ Viajes':'‹ Menú';$('#fab-t').textContent=t?'Gasto':'Nuevo viaje';
  if(!t){$('#h-t').textContent='Presupuesto de viaje';$('#h-s').textContent='Define cuánto vas a gastar en un viaje y lleva la cuenta mientras viajas.';$('#h-x').innerHTML='';renderList();return}
- const e=estado(t),c=t.moneda;$('#h-t').textContent=(t.emoji||'✈️')+' '+t.nombre;$('#h-s').textContent=fechas(t)+(e.total?' · '+e.total+(e.total===1?' día':' días'):'')+(t.enlazar?' · 🔗 conectado con tus Finanzas personales':'');
+ const vi=VISTA(t.id),e=estado(t,vi),c=t.moneda;$('#h-t').textContent=(t.emoji||'✈️')+' '+t.nombre;$('#h-s').textContent=fechas(t)+(e.total?' · '+e.total+(e.total===1?' día':' días'):'')+(t.enlazar?' · 🔗 conectado con tus Finanzas personales':'');
  let k='';if(e.fase==='antes')k=`<div><small>Faltan para el viaje</small><b>${e.faltan} ${e.faltan===1?'día':'días'}</b></div><div><small>Presupuesto por día</small><b>${fmtC(e.porDia,c)}</b></div>`;
  else if(e.fase==='durante')k=`<div><small>Vas en el día</small><b>${e.dia} de ${e.total}</b></div><div><small>Puedes gastar por día</small><b>${fmtC(e.porDia,c)}</b></div>`;
  else if(e.fase==='despues')k=`<div><small>Promedio por día</small><b>${fmtC(e.prom,c)}</b></div><div><small>Resultado</small><b>${e.queda>=0?'Sobraron '+fmtC(e.queda,c):'Te pasaste'}</b></div>`;
- $('#h-x').innerHTML=`<div class="gauge"><div class="nums"><b>${fmtC(e.s,c)}</b><span>de ${fmtC(e.P,c)}</span></div><div class="bar big"><i class="${tone(e.pct)}" style="width:${Math.min(100,e.pct*100).toFixed(1)}%"></i></div>
+ const tg=e.nA?`<div class="vtog" role="group" aria-label="Qué gastos ver"><button type="button" data-vi="todo" aria-pressed="${vi!=='durante'}">Todo el viaje</button><button type="button" data-vi="durante" aria-pressed="${vi==='durante'}">Solo durante</button></div><p class="vnote">${vi==='durante'?'Sin los '+fmtC(e.A,c)+' que pagaste antes del viaje. Presupuesto para el día a día: '+fmtC(e.P,c)+'.':'Incluye '+fmtC(e.A,c)+' pagados antes del viaje.'}</p>`:'';
+ $('#h-x').innerHTML=`<div class="gauge">${tg}<div class="nums"><b>${fmtC(e.s,c)}</b><span>de ${fmtC(e.P,c)}</span></div><div class="bar big"><i class="${tone(e.pct)}" style="width:${Math.min(100,e.pct*100).toFixed(1)}%"></i></div>
   <div class="nums" style="font-size:15px"><span>${Math.round(e.pct*100)}% usado</span><strong class="${e.queda<0?'neg':''}" style="color:${e.queda<0?'#ff8a8a':'#9fe3bf'}">${e.queda>=0?'Te quedan '+fmtC(e.queda,c):'Te pasaste '+fmtC(-e.queda,c)}</strong></div></div>${k?`<div class="kpis">${k}</div>`:''}`;
+ $$('[data-vi]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('fin_vjvista_'+t.id,b.dataset.vi)}catch(_){}render()});
  renderAlerts(t,e);renderCats(t);renderGastos(t)}
 function renderList(){const L=$('#tlist');
  if(!T.length){L.innerHTML=`<div class="card empty"><div class="big">🧳</div><h2 style="margin:10px 0 4px">Viaja sin sustos con la plata</h2><p class="mut" style="margin:0">Pon un presupuesto y la app te dice cuánto te queda y cuánto puedes gastar por día.</p>
@@ -197,18 +231,18 @@ function renderAlerts(t,e){const A=[],c=t.moneda;
  else if(e.pct>=.8)A.push(['warn',`Ya usaste el ${Math.round(e.pct*100)}% del presupuesto. Te quedan ${fmtC(e.queda,c)}.`]);
  if(e.fase==='durante'&&e.ritmo>0&&e.pct<=1)A.push(['warn',`Vas ${fmtC(e.ritmo,c)} por encima del ritmo ideal. Para cuadrar, gasta máximo ${fmtC(e.porDia,c)} por día.`]);
  else if(e.fase==='durante'&&e.s>0&&e.ritmo<=0)A.push(['good',`¡Vas bien! Estás ${fmtC(-e.ritmo,c)} por debajo del ritmo.`]);
- const pc=t.cats||{};for(const[k,n,ic]of CATS){const p=+pc[k]||0;if(!p)continue;const s=gastosDe(t.id).filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0);if(s>p)A.push(['over',`${ic} ${n}: te pasaste ${fmtC(s-p,c)} de lo planeado.`])}
- $('#t-alerts').innerHTML=A.map(([k,m])=>`<div class="alert ${k}">${esc(m)}</div>`).join('')}
-function renderCats(t){const pc=t.cats||{},xs=gastosDe(t.id),tot=xs.reduce((a,x)=>a+(+x.monto||0),0)||1,c=t.moneda;
+ const pc=t.cats||{};for(const[k,n,ic]of CATS){const p=+pc[k]||0;if(!p)continue;const s=visibles(t).filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0);if(s>p)A.push(['over',`${ic} ${n}: te pasaste ${fmtC(s-p,c)} de lo planeado.`])}
+ $('#t-alerts').innerHTML=(e.fase==='despues'&&(e.nA+e.nD)?`<button type="button" class="alert good rsm" id="t-rsm-b">🏁 ¡Terminó tu viaje! <b>Mira el resumen: cuánto gastaste antes, durante y el resultado final ›</b></button>`:'')+A.map(([k,m])=>`<div class="alert ${k}">${esc(m)}</div>`).join('');const rb=$('#t-rsm-b');if(rb)rb.onclick=()=>openResumen(t)}
+function renderCats(t){const pc=t.cats||{},xs=visibles(t),tot=xs.reduce((a,x)=>a+(+x.monto||0),0)||1,c=t.moneda;
  const rows=CATS.map(([k,n,ic])=>{const s=xs.filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0),p=+pc[k]||0;return{k,n,ic,s,p}}).filter(r=>r.s||r.p);
  if(!rows.length){$('#t-cats').innerHTML='<p class="mut" style="margin:0">Cuando anotes gastos verás aquí en qué se va la plata.</p>';return}
  $('#t-cats').innerHTML=rows.sort((a,b)=>b.s-a.s).map(r=>{const w=r.p?Math.min(100,r.s/r.p*100):r.s/tot*100;
   return `<div class="crow"><div class="hd"><b>${r.ic} ${esc(r.n)}</b><span>${fmtC(r.s,c)}${r.p?` <span class="mut">de ${fmtC(r.p,c)}</span>`:''}</span></div><div class="bar"><i class="${r.p?tone(r.s/r.p):''}" style="width:${w.toFixed(1)}%"></i></div>${r.p?`<small class="${r.s>r.p?'neg':'mut'}">${r.s>r.p?'Pasado por '+fmtC(r.s-r.p,c):'Quedan '+fmtC(r.p-r.s,c)}</small>`:`<small class="mut">${Math.round(r.s/tot*100)}% de lo gastado</small>`}</div>`}).join('')}
 function dayLabel(d){const h=hoy();if(d===h)return 'Hoy';return new Date(d+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})}
-function renderGastos(t){const el=$('#t-list'),xs=gastosDe(t.id).sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado));
+function renderGastos(t){const el=$('#t-list'),srt=L=>L.sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado)),V=visibles(t),xs=[...srt(V.filter(x=>!x.antes)),...srt(V.filter(x=>x.antes))];
  if(!xs.length){el.innerHTML='<div class="card empty"><div class="big">🧾</div><p style="margin:8px 0 0" class="mut">Aún no hay gastos. Usa el micrófono o toca <b>+ Gasto</b>.</p></div>';return}
- let h='',cur='';for(const x of xs.slice(0,LIM)){if(x.fecha!==cur){cur=x.fecha;h+=`<p class="day">${esc(dayLabel(x.fecha))}</p>`}const ci=catInfo(x.cat);
-  h+=`<button type="button" class="ex" data-x="${x.id}"><span class="ic">${ci[2]}</span><span class="tx"><b>${esc(x.titulo||ci[1])}</b><small>${esc(ci[1])}${t.enlazar?' · 🔗 '+(x.cuenta?esc(cuentaNom(x.cuenta)||'en tus finanzas'):'falta la cuenta'):''}</small></span><span class="am">${fmtC(x.monto,t.moneda)}</span></button>`}
+ let h='',cur='';for(const x of xs.slice(0,LIM)){const key=x.antes?'antes':x.fecha;if(key!==cur){cur=key;h+=`<p class="day"${x.antes?' style="text-transform:none"':''}>${x.antes?'🧳 Pagado antes del viaje':esc(dayLabel(x.fecha))}</p>`}const ci=catInfo(x.cat),om=x.mon&&x.mon!==t.moneda;
+  h+=`<button type="button" class="ex" data-x="${x.id}"><span class="ic">${ci[2]}</span><span class="tx"><b>${esc(x.titulo||ci[1])}</b><small>${x.antes?esc(new Date(x.fecha+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'}))+' · ':''}${esc(ci[1])}${t.enlazar?' · 🔗 '+(x.cuenta?esc(cuentaNom(x.cuenta)||'en tus finanzas'):'falta la cuenta'):''}</small></span><span class="am">${fmtC(x.monto,t.moneda)}${om?`<small>${esc(fmtC(gOrig(x),x.mon))}</small>`:''}</span></button>`}
  if(xs.length>LIM)h+=`<button type="button" class="btn ghost more" id="more">Ver ${Math.min(25,xs.length-LIM)} más</button>`;
  el.innerHTML=h;$$('.ex',el).forEach(b=>b.onclick=()=>openGasto(X.find(x=>x.id===b.dataset.x)));const mo=$('#more');if(mo)mo.onclick=()=>{LIM+=25;renderGastos(t)}}
 
@@ -228,8 +262,9 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
   <label class="f">¿A dónde vas?<input class="t" id="v-n" maxlength="80" placeholder="Ej: Cartagena con la familia" value="${esc(t?t.nombre:'')}" autofocus></label>
   <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">Ícono</span><div class="emojis">${EMOJIS.map(e=>`<button type="button" data-em="${e}" aria-pressed="${e===emoji}">${e}</button>`).join('')}</div></div>
   <div class="row" style="align-items:end"><label class="f" style="flex:1">Presupuesto total<input class="t" id="v-p" inputmode="decimal" placeholder="Ej: 3 millones" value="${t&&t.presupuesto?(+t.presupuesto).toLocaleString('es-CO'):''}"></label>
-   <label class="f" style="width:112px">Moneda<select class="t" id="v-m">${MONEDAS.map(([k,n])=>`<option value="${k}" ${(t?t.moneda:'COP')===k?'selected':''}>${k}</option>`).join('')}</select></label></div>
+   <label class="f" style="width:118px">Moneda<select class="t" id="v-m">${monOpts(t?t.moneda:'COP')}</select></label></div>
   <span class="help" id="v-ph"></span>
+  <label class="f">Tu moneda, para el resumen<select class="t" id="v-h">${monOpts(t&&t.casa||'COP')}</select><span class="help">Puedes anotar cada gasto en la moneda en que lo pagaste (dólares, euros…). Con internet uso la tasa del día y al final te muestro todo también en tu moneda.</span></label>
   <div class="row"><label class="f" style="flex:1">Desde<input class="t" type="date" id="v-i" value="${t&&t.inicio||''}"></label><label class="f" style="flex:1">Hasta<input class="t" type="date" id="v-f" value="${t&&t.fin||''}"></label></div>
   <p class="help" style="margin-top:-6px">Con las fechas te digo cuánto puedes gastar por día.</p>
   <label class="switch"><input type="checkbox" id="v-c" ${porCat?'checked':''}> Dividir el presupuesto por categorías</label>
@@ -238,7 +273,7 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
    <b>🔗 Conectar con mis Finanzas personales</b>
    <p class="help" style="margin:0;color:var(--ink)">Si lo autorizas, cada gasto que anotes en este viaje también aparece en tus Finanzas personales (categoría Viajes), para que no tengas que anotarlo dos veces. Allá eliges de qué cuenta salió, si no lo eliges aquí. Puedes desactivarlo cuando quieras.</p>
    <label class="switch" style="align-items:flex-start"><input type="checkbox" id="v-l" ${t&&t.enlazar?'checked':''} style="margin-top:2px"> <span>Autorizo que los gastos de este viaje se registren también en mis Finanzas personales</span></label>
-   <label class="f" id="v-tw" hidden><span id="v-tl">¿A cuánto está la moneda en pesos?</span><input class="t" id="v-t" inputmode="decimal" placeholder="Ej: 4.000" value="${t&&t.tasa?(+t.tasa).toLocaleString('es-CO'):''}"><span class="help">Tus Finanzas personales están en pesos colombianos; con esto convierto cada gasto.</span></label>
+   <label class="f" id="v-tw" hidden><span id="v-tl">¿A cuánto está la moneda en pesos?</span><input class="t" id="v-t" inputmode="decimal" placeholder="Vacío = tasa del día" value="${t&&t.tasa?(+t.tasa).toLocaleString('es-CO'):''}"><span class="help" id="v-th">Tus Finanzas personales están en pesos colombianos. Si lo dejas vacío, uso la tasa del día; escribe una solo si quieres una tasa fija.</span></label>
   </div>
   <p class="stat bad" id="v-err" hidden></p>
   <div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${isNew?'Crear viaje':'Guardar'}</button></div>`,save);
@@ -249,13 +284,13 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
   $$('[data-c]',box).forEach(i=>i.oninput=()=>{pc[i.dataset.c]=parseMonto(i.value);csum()});csum()};
  const csum=()=>{const el=$('#v-cs');if(!el)return;const P=parseMonto($('#v-p').value),s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0),d=P-s;
   el.className='stat '+(d>=0?'ok':'bad');el.textContent=!P?'Asignado: '+fmtC(s,mon()):d>0?'Asignado '+fmtC(s,mon())+' · sin asignar '+fmtC(d,mon()):d===0?'Todo el presupuesto está asignado ✓':'Te pasaste del total por '+fmtC(-d,mon())};
- const tw=()=>{const on=$('#v-l').checked&&mon()!=='COP';$('#v-tw').hidden=!on;$('#v-tl').textContent='¿A cuánto está 1 '+mon()+' en pesos colombianos?'};
+ const tw=()=>{const on=$('#v-l').checked&&mon()!=='COP';$('#v-tw').hidden=!on;const lr=FX.rate(mon(),'COP');$('#v-tl').textContent='Tasa fija de 1 '+mon()+' en pesos (opcional)';$('#v-th').textContent=lr?'Hoy: '+fmtR(mon(),'COP',lr)+' ('+FX.when()+'). Si lo dejas vacío uso la tasa del día de cada gasto; escribe una solo si quieres una tasa fija.':'Sin internet no tengo la tasa del día: escribe a cuánto está 1 '+mon()+' en pesos.'};
  $('#v-p').oninput=ph;$('#v-m').onchange=()=>{ph();tw()};$('#v-l').onchange=tw;$('#v-c').onchange=()=>{porCat=$('#v-c').checked;drawCats()};ph();drawCats();tw();
  async function save(){const err=$('#v-err'),fail=m=>{err.textContent=m;err.hidden=false};const nombre=$('#v-n').value.trim(),P=parseMonto($('#v-p').value),i=$('#v-i').value,f=$('#v-f').value;
   if(!nombre)return fail('Ponle un nombre al viaje.');if(!P)return fail('Escribe el presupuesto total.');if(i&&f&&f<i)return fail('La fecha final no puede ser antes de la inicial.');
   const cats={};if(porCat){const s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0);if(s>P)return fail('Las categorías suman más que el presupuesto total.');for(const[k]of CATS)if(+pc[k]>0)cats[k]=+pc[k]}
-  const enlazar=$('#v-l').checked,tasa=parseMonto($('#v-t').value);if(enlazar&&mon()!=='COP'&&!tasa)return fail('Escribe a cuánto está 1 '+mon()+' en pesos para pasar los gastos a tus Finanzas personales.');
-  const id=t?t.id:rid(),doc={nombre,emoji,presupuesto:P,moneda:mon(),inicio:i||null,fin:f||(i||null),cats,creado:t?t.creado:Date.now(),enlazar,tasa:mon()==='COP'?null:(tasa||null),enlazarAutorizado:enlazar?(t&&t.enlazarAutorizado||Date.now()):null};
+  const enlazar=$('#v-l').checked,tasa=parseMonto($('#v-t').value);if(enlazar&&mon()!=='COP'&&!tasa&&!FX.rate(mon(),'COP'))return fail('Escribe a cuánto está 1 '+mon()+' en pesos para pasar los gastos a tus Finanzas personales.');
+  const id=t?t.id:rid(),doc={nombre,emoji,presupuesto:P,moneda:mon(),casa:$('#v-h').value||'COP',inicio:i||null,fin:f||(i||null),cats,creado:t?t.creado:Date.now(),enlazar,tasa:mon()==='COP'?null:(tasa||null),enlazarAutorizado:enlazar?(t&&t.enlazarAutorizado||Date.now()):null};
   try{await put('viajes',id,doc)}catch(_){return}closeSheet();
   const nuevoEnlace=enlazar&&!(t&&t.enlazar),pend=t?gastosDe(t.id):[],tv=Object.assign({id},doc);
   if(enlazar&&t&&t.enlazar&&(t.tasa!==doc.tasa||t.nombre!==nombre||t.emoji!==emoji))for(const g of pend)syncMov(tv,g).catch(()=>{});
@@ -264,22 +299,38 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
   else if(t&&t.enlazar&&!enlazar)toast('Desconectado. Los gastos que ya pasaron se quedan en tus Finanzas personales.',4500);
   else toast('Viaje actualizado.')}}
 
-function openGasto(x,pre){const t=T.find(v=>v.id===TID);const G=x?{titulo:x.titulo,monto:+x.monto,cat:x.cat,fecha:x.fecha}:{titulo:pre&&pre.titulo||'',monto:pre&&pre.monto||0,cat:pre&&pre.cat||'otros',fecha:t.inicio&&hoy()<t.inicio?t.inicio:t.fin&&hoy()>t.fin?t.fin:hoy()};
+function openGasto(x,pre){const t=T.find(v=>v.id===TID);let lastMon='';try{lastMon=localStorage.getItem('fin_vjmon_'+t.id)||''}catch(_){}
+ const fIni=t.inicio&&hoy()<t.inicio?hoy():t.fin&&hoy()>t.fin?t.fin:hoy();
+ const G=x?{titulo:x.titulo,monto:gOrig(x),cat:x.cat,fecha:x.fecha,mon:x.mon||t.moneda,tx:x.tx||0,antes:!!x.antes}:{titulo:pre&&pre.titulo||'',monto:pre&&pre.monto||0,cat:pre&&pre.cat||'otros',fecha:fIni,mon:pre&&pre.mon||lastMon||t.moneda,tx:0,antes:!!(t.inicio&&fIni<t.inicio)};
+ if(!MONEDAS.some(m=>m[0]===G.mon))G.mon=t.moneda;
  openSheet(`<h3>${x?'Editar gasto':pre?'¿Lo anoto así?':'Nuevo gasto'}</h3>
   <label class="f">¿Qué fue?<input class="t" id="g-t" maxlength="120" placeholder="Ej: Cena en la playa" value="${esc(G.titulo)}" ${pre?'':'autofocus'}></label>
-  <label class="f">¿Cuánto? (${esc(t.moneda)})<input class="t" id="g-a" inputmode="decimal" placeholder="Ej: 45.000" value="${G.monto?G.monto.toLocaleString('es-CO'):''}"><span class="help" id="g-ah"></span></label>
+  <div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:0">¿Cuánto?<input class="t" id="g-a" inputmode="decimal" placeholder="Ej: 45.000" value="${G.monto?G.monto.toLocaleString('es-CO'):''}"></label>
+   <label class="f" style="width:118px">Moneda<select class="t" id="g-m">${monOpts(G.mon)}</select></label></div>
+  <label class="f" id="g-txw" hidden><span id="g-txl"></span><input class="t" id="g-tx" inputmode="decimal"></label>
+  <span class="help" id="g-ah" style="margin-top:-6px"></span>
   <div style="display:grid;gap:6px"><span class="help" style="font-weight:600">Categoría</span><div class="ctiles">${CATS.map(([k,n,ic])=>`<button type="button" data-k="${k}" aria-pressed="${k===G.cat}"><span>${ic}</span>${n}</button>`).join('')}</div></div>
   <label class="f">Fecha<input class="t" type="date" id="g-d" value="${G.fecha}"></label>
+  ${t.inicio?`<label class="switch" style="align-items:flex-start"><input type="checkbox" id="g-b" ${G.antes?'checked':''} style="margin-top:2px"> <span>Lo pagué <b>antes del viaje</b> <span class="help" style="display:block">Tiquetes, hotel, tours reservados… No cuenta en lo que puedes gastar por día.</span></span></label>`:''}
   ${t.enlazar?`<label class="f">¿De dónde salió? <span style="font-weight:400">(va a tus Finanzas personales)</span><select class="t" id="g-c"><option value="">Lo elijo después en Finanzas personales</option>${C.map(c=>`<option value="${esc(c.id)}" ${x&&x.cuenta===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
   <div class="row" style="flex-wrap:wrap">${x?'<button type="button" class="btn danger" id="g-del">Borrar</button>':''}<span style="flex:1"></span><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar</button></div>`,save);
- const ah=()=>{const v=parseMonto($('#g-a').value);$('#g-ah').textContent=v?'= '+fmtC(v,t.moneda):''};$('#g-a').oninput=ah;ah();
+ let txTouched=false;const curTx=()=>{const m=$('#g-m').value;if(m===t.moneda)return 1;const v=parseMonto($('#g-tx').value);return v>0?v:0};
+ const ah=()=>{const v=parseMonto($('#g-a').value),m=$('#g-m').value,diff=m!==t.moneda;$('#g-txw').hidden=!diff;
+  if(diff){$('#g-txl').textContent='¿A cuánto está 1 '+m+' en '+t.moneda+'?';if(!txTouched){const live=FX.rate(m,t.moneda),use=x&&x.mon===m&&x.tx&&!G.useLive?x.tx:live;$('#g-tx').value=use?(use>=100?Math.round(use):Math.round(use*10000)/10000).toLocaleString('es-CO'):''}}
+  const r=curTx(),src=!diff?'':x&&x.mon===m&&x.tx&&!txTouched&&!G.useLive?'tasa guardada con el gasto':txTouched?'tasa que escribiste':FX.rate(m,t.moneda)?FX.when():'';
+  $('#g-ah').innerHTML=!v?(diff&&!r?'Sin internet y sin tasa guardada: escribe a cuánto está.':''):!diff?'= '+esc(fmtC(v,m)):r?'= <b>'+esc(fmtC(r2(v*r,t.moneda),t.moneda))+'</b> · '+esc(fmtR(m,t.moneda,r))+(src?' · '+esc(src):'')+(x&&x.mon===m&&x.tx&&!txTouched&&!G.useLive&&FX.rate(m,t.moneda)?' · <button type="button" class="lnk" id="g-live">usar la de hoy</button>':''):'Escribe a cuánto está 1 '+esc(m)+' para convertirlo.';
+  const gl=$('#g-live');if(gl)gl.onclick=()=>{G.useLive=true;ah()}};
+ $('#g-a').oninput=ah;$('#g-m').onchange=()=>{txTouched=false;ah()};$('#g-tx').oninput=()=>{txTouched=true;ah()};ah();
+ let antesTouched=!!x;const gb=$('#g-b');if(gb)gb.onchange=()=>{antesTouched=true};$('#g-d').addEventListener('change',()=>{if(gb&&!antesTouched&&t.inicio)gb.checked=$('#g-d').value<t.inicio});
  $('#g-t').addEventListener('input',()=>{if(!x&&!pickedCat){const k=catOf($('#g-t').value);G.cat=k;$$('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}});
  let pickedCat=!!x;$$('[data-k]').forEach(b=>b.onclick=()=>{pickedCat=true;G.cat=b.dataset.k;$$('[data-k]').forEach(z=>z.setAttribute('aria-pressed',z===b))});
  const d=$('#g-del');if(d)d.onclick=()=>confirmSheet('Borrar gasto','¿Borrar «'+(x.titulo||'Gasto')+'» de '+fmtC(x.monto,t.moneda)+'?'+(t.enlazar?' También se borra de tus Finanzas personales.':''),'Borrar',async()=>{await del('viajegastos',x.id);if(t.enlazar)await unsyncMov(x.id);toast('Gasto borrado.')});
- async function save(){const titulo=$('#g-t').value.trim(),monto=parseMonto($('#g-a').value),fecha=$('#g-d').value||hoy();if(!monto){toast('Escribe cuánto fue.');return}
+ async function save(){const titulo=$('#g-t').value.trim(),orig=parseMonto($('#g-a').value),fecha=$('#g-d').value||hoy(),mon=$('#g-m').value;if(!orig){toast('Escribe cuánto fue.');return}
+  const tx=curTx();if(!tx){toast('Escribe a cuánto está 1 '+mon+' en '+t.moneda+'.');$('#g-tx').focus();return}
+  const monto=mon===t.moneda?orig:r2(orig*tx,t.moneda),antes=!!($('#g-b')&&$('#g-b').checked);try{localStorage.setItem('fin_vjmon_'+t.id,mon)}catch(_){}
   const before=estado(t).pct;const id=x?x.id:rid();
   const cuenta=t.enlazar&&$('#g-c')?$('#g-c').value:(x&&x.cuenta||'');
-  const g={viaje:t.id,titulo:titulo||catInfo(G.cat)[1],monto,cat:G.cat,fecha,creado:x?x.creado:Date.now(),cuenta};
+  const g={viaje:t.id,titulo:titulo||catInfo(G.cat)[1],monto,cat:G.cat,fecha,creado:x?x.creado:Date.now(),cuenta,antes,mon,orig,tx:mon===t.moneda?null:tx};
   try{await put('viajegastos',id,g)}catch(_){return}
   if(t.enlazar)syncMov(t,Object.assign({id},g)).catch(()=>toast('No se pudo pasar a tus Finanzas personales. Intenta editarlo de nuevo.'));
   closeSheet();setTimeout(()=>{const e=estado(t);const ln=t.enlazar?(cuenta?' · también en tus Finanzas personales':' · en tus Finanzas personales falta elegir la cuenta'):'';
@@ -289,9 +340,30 @@ $('#t-edit').onclick=()=>openViaje(T.find(v=>v.id===TID));
 $('#t-del').onclick=()=>{const t=T.find(v=>v.id===TID),n=gastosDe(t.id).length;
  openSheet(`<h3>Borrar «${esc(t.nombre)}»</h3><p style="margin:0">Se borrarán el viaje y sus ${n} gastos. No se puede deshacer.</p>${t.enlazar?'<label class="switch" style="align-items:flex-start"><input type="checkbox" id="d-m" style="margin-top:2px"> <span>Borrar también estos gastos de mis Finanzas personales</span></label><p class="help" style="margin:0">Si no lo marcas, se quedan allá como gastos de viaje.</p>':''}<div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn danger">Borrar viaje</button></div>`,async()=>{
   const alsoMovs=!!($('#d-m')&&$('#d-m').checked);closeSheet();for(const x of gastosDe(t.id)){await del('viajegastos',x.id);if(alsoMovs)await unsyncMov(x.id)}await del('viajes',t.id);location.hash='';toast('Viaje borrado.')})};
-$('#t-share').onclick=async()=>{const t=T.find(v=>v.id===TID),e=estado(t),c=t.moneda;
- const cs=CATS.map(([k,n,ic])=>[ic+' '+n,gastosDe(t.id).filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
- const txt=`${t.emoji||'✈️'} ${t.nombre} (${fechas(t)})\nPresupuesto: ${fmtC(e.P,c)}\nGastado: ${fmtC(e.s,c)} (${Math.round(e.pct*100)}%)\n${e.queda>=0?'Quedan':'Pasado por'}: ${fmtC(Math.abs(e.queda),c)}\n\n${cs.map(r=>'• '+r[0]+': '+fmtC(r[1],c)).join('\n')}\n\nHecho con Finanzas by Rayito`;
+function resumenDe(t){const e=estado(t),c=t.moneda,xs=gastosDe(t.id),casa=t.casa||'COP',rc=c===casa?1:(FX.rate(c,casa)||(casa==='COP'&&+t.tasa)||0);
+ const cats=CATS.map(([k,n,ic])=>({ic,n,s:xs.filter(x=>x.cat===k).reduce((a,x)=>a+(+x.monto||0),0)})).filter(r=>r.s).sort((a,b)=>b.s-a.s);
+ const porMon={};for(const x of xs){const m=x.mon||c;porMon[m]=(porMon[m]||0)+gOrig(x)}
+ const porDia={};for(const x of xs)if(!x.antes)porDia[x.fecha]=(porDia[x.fecha]||0)+(+x.monto||0);const top=Object.entries(porDia).sort((a,b)=>b[1]-a[1])[0];
+ const diasT=e.total?(e.fase==='durante'?e.dia:e.total):Object.keys(porDia).length||1;
+ return{e,c,casa,rc,cats,porMon,top,diasT,prom:e.D/diasT,n:xs.length}}
+function openResumen(t){const R=resumenDe(t),{e,c}=R,eq=v=>R.casa!==c&&R.rc?`<em>≈ ${esc(fmtC(r2(v*R.rc,R.casa),R.casa))}</em>`:'';
+ const res=e.PT?(e.PT-e.s>=0?`${e.fase==='despues'||!e.fase?'Te sobraron':'Te quedan'} ${fmtC(e.PT-e.s,c)} (${Math.round((e.PT-e.s)/e.PT*100)}% del presupuesto)`:`Te pasaste ${fmtC(e.s-e.PT,c)} (${Math.round((e.s-e.PT)/e.PT*100)}% más de lo planeado)`):'';
+ const ok=e.PT-e.s>=0,maxc=R.cats.length?R.cats[0].s:1,mons=Object.entries(R.porMon);
+ openSheet(`<h3>🏁 Resumen · ${esc((t.emoji||'✈️')+' '+t.nombre)}</h3><div class="rs">
+  <p class="help" style="margin:-6px 0 0">${esc(fechas(t))}${e.total?' · '+e.total+(e.total===1?' día':' días'):''}${e.fase==='durante'?' · el viaje sigue en curso (día '+e.dia+')':e.fase==='antes'?' · el viaje aún no empieza':''}</p>
+  <div class="big"><small class="help">Gastaste en total</small><b>${esc(fmtC(e.s,c))}</b>${eq(e.s)}<span class="help">de un presupuesto de ${esc(fmtC(e.PT,c))}</span>${res?`<span class="res" style="color:${ok?'var(--ok)':'var(--red)'}">${esc(res)}</span>`:''}</div>
+  <div class="tri"><div><small>🧳 Antes del viaje</small><b>${esc(fmtC(e.A,c))}</b>${eq(e.A)}<em>${e.nA} ${e.nA===1?'gasto':'gastos'}</em></div><div><small>🌴 Durante el viaje</small><b>${esc(fmtC(e.D,c))}</b>${eq(e.D)}<em>${e.nD} ${e.nD===1?'gasto':'gastos'}</em></div><div><small>📅 Promedio por día</small><b>${esc(fmtC(R.prom,c))}</b>${eq(R.prom)}<em>${R.diasT} ${R.diasT===1?'día':'días'}${e.total?' · plan: '+esc(fmtC(Math.max(0,e.PT-e.A)/e.total,c)):''}</em></div></div>
+  ${R.top?`<div class="ln"><span>💸 Día más caro: ${esc(dayLabel(R.top[0]))}</span><b>${esc(fmtC(R.top[1],c))}</b></div>`:''}
+  ${R.cats.length?`<h4>¿En qué se fue la plata?</h4>${R.cats.map(r=>`<div class="crow"><div class="hd"><b>${r.ic} ${esc(r.n)}</b><span>${esc(fmtC(r.s,c))} <span class="mut">· ${Math.round(r.s/(e.s||1)*100)}%</span></span></div><div class="bar"><i style="width:${(r.s/maxc*100).toFixed(1)}%"></i></div></div>`).join('')}`:''}
+  ${mons.length>1||(mons[0]&&mons[0][0]!==c)?`<h4>Pagaste en</h4>${mons.map(([m,v])=>`<div class="ln"><span>${esc(m)} · ${esc((MONEDAS.find(x=>x[0]===m)||[0,m])[1])}</span><b>${esc(fmtC(v,m))}</b></div>`).join('')}`:''}
+  ${R.casa!==c?`<p class="help" style="margin:0">${R.rc?'En '+esc(R.casa)+' con '+esc(FX.rate(c,R.casa)?FX.when():'tu tasa fija')+': '+esc(fmtR(c,R.casa,R.rc))+'.':'Sin internet no tengo la tasa para mostrarlo en '+esc(R.casa)+'.'}</p>`:''}
+  <div class="row end" style="flex-wrap:wrap"><button type="button" class="btn ghost" data-close>Cerrar</button><button type="button" class="btn" id="rs-sh">Compartir</button></div></div>`);
+ $('#rs-sh').onclick=()=>compartir(t)}
+$('#t-rsm').onclick=()=>openResumen(T.find(v=>v.id===TID));
+$('#t-share').onclick=()=>compartir(T.find(v=>v.id===TID));
+async function compartir(t){const R=resumenDe(t),{e,c}=R;
+ const eqT=v=>R.casa!==c&&R.rc?' (≈ '+fmtC(r2(v*R.rc,R.casa),R.casa)+')':'';
+ const txt=`${t.emoji||'✈️'} ${t.nombre} (${fechas(t)})\nPresupuesto: ${fmtC(e.PT,c)}\nGastado: ${fmtC(e.s,c)}${eqT(e.s)} (${Math.round((e.PT?e.s/e.PT:0)*100)}%)\n• Antes del viaje: ${fmtC(e.A,c)}\n• Durante el viaje: ${fmtC(e.D,c)}\n• Promedio por día: ${fmtC(R.prom,c)}\n${e.PT-e.s>=0?'Sobraron':'Pasado por'}: ${fmtC(Math.abs(e.PT-e.s),c)}\n\n${R.cats.map(r=>'• '+r.ic+' '+r.n+': '+fmtC(r.s,c)).join('\n')}\n\nHecho con Finanzas by Rayito`;
  try{if(navigator.share){await navigator.share({text:txt});return}}catch(er){if(er&&er.name==='AbortError')return}location.href='https://wa.me/?text='+encodeURIComponent(txt)};
 
 // anotar rápido (texto o voz)
