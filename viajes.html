@@ -129,14 +129,21 @@ let tt=0;function toast(m,ms=3400){const t=$('#toast');t.textContent=m;t.hidden=
 const MONEDAS=[['COP','Peso colombiano'],['USD','Dólar'],['EUR','Euro'],['MXN','Peso mexicano'],['PEN','Sol peruano'],['BRL','Real brasileño'],['ARS','Peso argentino'],['CLP','Peso chileno'],['GBP','Libra esterlina'],['CAD','Dólar canadiense'],['AUD','Dólar australiano'],['JPY','Yen'],['CHF','Franco suizo'],['CNY','Yuan'],['DOP','Peso dominicano'],['CRC','Colón costarricense'],['UYU','Peso uruguayo'],['BOB','Boliviano'],['GTQ','Quetzal'],['THB','Baht']];
 const monOpts=sel=>MONEDAS.map(([k,n])=>`<option value="${k}" ${sel===k?'selected':''}>${k} · ${n}</option>`).join('');
 // tasas de cambio: se actualizan solas con internet y se guardan para usarlas sin conexión
-const FX={r:null,ts:0,
- load(){try{const j=JSON.parse(localStorage.getItem('fin_fx')||'null');if(j&&j.rates){this.r=j.rates;this.ts=+j.ts||0}}catch(_){}},
- async refresh(force){if(!navigator.onLine)return;if(!force&&this.r&&Date.now()-this.ts<3*36e5)return;
+const FX={r:{},
+ // solo las monedas que usas: las de tus viajes, tu moneda del resumen y las de tus gastos
+ usadas(extra){const s=new Set(['COP','USD',...(extra||[])]);for(const v of T){if(v.moneda)s.add(v.moneda);if(v.casa)s.add(v.casa)}for(const x of X)if(x.mon)s.add(x.mon);return s},
+ save(){try{localStorage.setItem('fin_fx2',JSON.stringify(this.r))}catch(_){}},
+ load(){try{this.r=JSON.parse(localStorage.getItem('fin_fx2')||'{}')||{}}catch(_){this.r={}}try{localStorage.removeItem('fin_fx')}catch(_){}},
+ async refresh(force,extra){if(!navigator.onLine||!this.ok)return false;const U=this.usadas(extra),now=Date.now();if(!force&&[...U].every(c=>this.r[c]&&now-this.r[c].ts<3*36e5))return false;
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);const res=await fetch('https://open.er-api.com/v6/latest/USD',{signal:ctl.signal,cache:'no-store'});clearTimeout(tm);const j=await res.json();
-   if(j&&j.result==='success'&&j.rates&&j.rates.COP){this.r=j.rates;this.ts=Date.now();try{localStorage.setItem('fin_fx',JSON.stringify({rates:j.rates,ts:this.ts}))}catch(_){}if(typeof render==='function'&&T.length)render()}}catch(_){}},
- rate(a,b){if(!a||!b||a===b)return 1;const r=this.r;return r&&r[a]&&r[b]?r[b]/r[a]:0},
- when(){if(!this.ts)return '';const d=new Date(this.ts),h=Date.now()-this.ts<20*36e5&&new Date().getDate()===d.getDate();return h?'tasa de hoy, '+d.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}):'tasa del '+d.toLocaleDateString('es-CO',{day:'numeric',month:'short'})+(navigator.onLine?'':' (sin internet)')}};
-FX.load();FX.refresh();addEventListener('online',()=>FX.refresh(true));
+   if(!(j&&j.result==='success'&&j.rates))return false;for(const c of U)if(j.rates[c])this.r[c]={v:j.rates[c],ts:now};
+   for(const c of Object.keys(this.r))if(!U.has(c))delete this.r[c];this.save();if(typeof render==='function'&&TID)render();return true}catch(_){return false}},
+ rate(a,b){if(!a||!b||a===b)return 1;const A=this.r[a],B=this.r[b];return A&&B&&A.v&&B.v?B.v/A.v:0},
+ // guarda la tasa que escribiste a mano como la última conocida (para usarla sin internet)
+ manual(a,b,r){if(!r||a===b)return;const now=Date.now();if(this.r[b]&&this.r[b].v)this.r[a]={v:this.r[b].v/r,ts:now,man:1};else if(this.r[a]&&this.r[a].v)this.r[b]={v:this.r[a].v*r,ts:now,man:1};else{this.r.USD=this.r.USD||{v:1,ts:now};if(a==='USD')this.r[b]={v:r,ts:now,man:1};else if(b==='USD')this.r[a]={v:1/r,ts:now,man:1};else return}this.save()},
+ when(a,b){const A=this.r[a],B=this.r[b],L=[A,B].filter(Boolean);if(!L.length)return '';const M=L.filter(x=>x.man),man=M.length>0,ts=man?Math.max(...M.map(x=>x.ts)):Math.min(...L.map(x=>x.ts)),d=new Date(ts),hoyMismo=new Date().toDateString()===d.toDateString();
+  return (man?'última tasa que escribiste':'tasa')+(hoyMismo?' de hoy, '+d.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}):' del '+d.toLocaleDateString('es-CO',{day:'numeric',month:'short'}))+(navigator.onLine?'':' · sin internet')}};
+FX.load();addEventListener('online',()=>{if(FX.ok)FX.refresh(true)});
 const DEC0=['COP','CLP','ARS','JPY','CRC','PYG'];
 const r2=(n,c)=>DEC0.includes(c)?Math.round(n):Math.round(n*100)/100;
 const fmtR=(a,b,r)=>'1 '+a+' = '+(r>=100?Math.round(r).toLocaleString('es-CO'):r>=1?(Math.round(r*100)/100).toLocaleString('es-CO'):(Math.round(r*10000)/10000).toLocaleString('es-CO'))+' '+b;
@@ -284,7 +291,7 @@ function openViaje(t){const isNew=!t;let emoji=t?t.emoji:'✈️';const pc={...(
   $$('[data-c]',box).forEach(i=>i.oninput=()=>{pc[i.dataset.c]=parseMonto(i.value);csum()});csum()};
  const csum=()=>{const el=$('#v-cs');if(!el)return;const P=parseMonto($('#v-p').value),s=CATS.reduce((a,[k])=>a+(+pc[k]||0),0),d=P-s;
   el.className='stat '+(d>=0?'ok':'bad');el.textContent=!P?'Asignado: '+fmtC(s,mon()):d>0?'Asignado '+fmtC(s,mon())+' · sin asignar '+fmtC(d,mon()):d===0?'Todo el presupuesto está asignado ✓':'Te pasaste del total por '+fmtC(-d,mon())};
- const tw=()=>{const on=$('#v-l').checked&&mon()!=='COP';$('#v-tw').hidden=!on;const lr=FX.rate(mon(),'COP');$('#v-tl').textContent='Tasa fija de 1 '+mon()+' en pesos (opcional)';$('#v-th').textContent=lr?'Hoy: '+fmtR(mon(),'COP',lr)+' ('+FX.when()+'). Si lo dejas vacío uso la tasa del día de cada gasto; escribe una solo si quieres una tasa fija.':'Sin internet no tengo la tasa del día: escribe a cuánto está 1 '+mon()+' en pesos.'};
+ const tw=()=>{const on=$('#v-l').checked&&mon()!=='COP';$('#v-tw').hidden=!on;const lr=FX.rate(mon(),'COP');$('#v-tl').textContent='Tasa fija de 1 '+mon()+' en pesos (opcional)';$('#v-th').textContent=lr?'Hoy: '+fmtR(mon(),'COP',lr)+' ('+FX.when(mon(),'COP')+'). Si lo dejas vacío uso la tasa del día de cada gasto; escribe una solo si quieres una tasa fija.':'Sin internet no tengo la tasa del día: escribe a cuánto está 1 '+mon()+' en pesos.'};
  $('#v-p').oninput=ph;$('#v-m').onchange=()=>{ph();tw()};$('#v-l').onchange=tw;$('#v-c').onchange=()=>{porCat=$('#v-c').checked;drawCats()};ph();drawCats();tw();
  async function save(){const err=$('#v-err'),fail=m=>{err.textContent=m;err.hidden=false};const nombre=$('#v-n').value.trim(),P=parseMonto($('#v-p').value),i=$('#v-i').value,f=$('#v-f').value;
   if(!nombre)return fail('Ponle un nombre al viaje.');if(!P)return fail('Escribe el presupuesto total.');if(i&&f&&f<i)return fail('La fecha final no puede ser antes de la inicial.');
@@ -317,17 +324,17 @@ function openGasto(x,pre){const t=T.find(v=>v.id===TID);let lastMon='';try{lastM
  let txTouched=false;const curTx=()=>{const m=$('#g-m').value;if(m===t.moneda)return 1;const v=parseMonto($('#g-tx').value);return v>0?v:0};
  const ah=()=>{const v=parseMonto($('#g-a').value),m=$('#g-m').value,diff=m!==t.moneda;$('#g-txw').hidden=!diff;
   if(diff){$('#g-txl').textContent='¿A cuánto está 1 '+m+' en '+t.moneda+'?';if(!txTouched){const live=FX.rate(m,t.moneda),use=x&&x.mon===m&&x.tx&&!G.useLive?x.tx:live;$('#g-tx').value=use?(use>=100?Math.round(use):Math.round(use*10000)/10000).toLocaleString('es-CO'):''}}
-  const r=curTx(),src=!diff?'':x&&x.mon===m&&x.tx&&!txTouched&&!G.useLive?'tasa guardada con el gasto':txTouched?'tasa que escribiste':FX.rate(m,t.moneda)?FX.when():'';
+  const r=curTx(),src=!diff?'':x&&x.mon===m&&x.tx&&!txTouched&&!G.useLive?'tasa guardada con el gasto':txTouched?'tasa que escribiste':FX.rate(m,t.moneda)?FX.when(m,t.moneda):'';
   $('#g-ah').innerHTML=!v?(diff&&!r?'Sin internet y sin tasa guardada: escribe a cuánto está.':''):!diff?'= '+esc(fmtC(v,m)):r?'= <b>'+esc(fmtC(r2(v*r,t.moneda),t.moneda))+'</b> · '+esc(fmtR(m,t.moneda,r))+(src?' · '+esc(src):'')+(x&&x.mon===m&&x.tx&&!txTouched&&!G.useLive&&FX.rate(m,t.moneda)?' · <button type="button" class="lnk" id="g-live">usar la de hoy</button>':''):'Escribe a cuánto está 1 '+esc(m)+' para convertirlo.';
   const gl=$('#g-live');if(gl)gl.onclick=()=>{G.useLive=true;ah()}};
- $('#g-a').oninput=ah;$('#g-m').onchange=()=>{txTouched=false;ah()};$('#g-tx').oninput=()=>{txTouched=true;ah()};ah();
+ $('#g-a').oninput=ah;$('#g-m').onchange=()=>{txTouched=false;ah();needFx()};const needFx=()=>{const m=$('#g-m').value;if(m!==t.moneda&&!FX.rate(m,t.moneda)){$('#g-ah').textContent='Buscando la tasa de '+m+'…';FX.refresh(true,[m]).then(ok=>{if($('#g-m')&&$('#g-m').value===m)ah()})}};$('#g-tx').oninput=()=>{txTouched=true;ah()};ah();needFx();
  let antesTouched=!!x;const gb=$('#g-b');if(gb)gb.onchange=()=>{antesTouched=true};$('#g-d').addEventListener('change',()=>{if(gb&&!antesTouched&&t.inicio)gb.checked=$('#g-d').value<t.inicio});
  $('#g-t').addEventListener('input',()=>{if(!x&&!pickedCat){const k=catOf($('#g-t').value);G.cat=k;$$('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}});
  let pickedCat=!!x;$$('[data-k]').forEach(b=>b.onclick=()=>{pickedCat=true;G.cat=b.dataset.k;$$('[data-k]').forEach(z=>z.setAttribute('aria-pressed',z===b))});
  const d=$('#g-del');if(d)d.onclick=()=>confirmSheet('Borrar gasto','¿Borrar «'+(x.titulo||'Gasto')+'» de '+fmtC(x.monto,t.moneda)+'?'+(t.enlazar?' También se borra de tus Finanzas personales.':''),'Borrar',async()=>{await del('viajegastos',x.id);if(t.enlazar)await unsyncMov(x.id);toast('Gasto borrado.')});
  async function save(){const titulo=$('#g-t').value.trim(),orig=parseMonto($('#g-a').value),fecha=$('#g-d').value||hoy(),mon=$('#g-m').value;if(!orig){toast('Escribe cuánto fue.');return}
   const tx=curTx();if(!tx){toast('Escribe a cuánto está 1 '+mon+' en '+t.moneda+'.');$('#g-tx').focus();return}
-  const monto=mon===t.moneda?orig:r2(orig*tx,t.moneda),antes=!!($('#g-b')&&$('#g-b').checked);try{localStorage.setItem('fin_vjmon_'+t.id,mon)}catch(_){}
+  if(mon!==t.moneda&&txTouched)FX.manual(mon,t.moneda,tx);const monto=mon===t.moneda?orig:r2(orig*tx,t.moneda),antes=!!($('#g-b')&&$('#g-b').checked);try{localStorage.setItem('fin_vjmon_'+t.id,mon)}catch(_){}
   const before=estado(t).pct;const id=x?x.id:rid();
   const cuenta=t.enlazar&&$('#g-c')?$('#g-c').value:(x&&x.cuenta||'');
   const g={viaje:t.id,titulo:titulo||catInfo(G.cat)[1],monto,cat:G.cat,fecha,creado:x?x.creado:Date.now(),cuenta,antes,mon,orig,tx:mon===t.moneda?null:tx};
@@ -356,7 +363,7 @@ function openResumen(t){const R=resumenDe(t),{e,c}=R,eq=v=>R.casa!==c&&R.rc?`<em
   ${R.top?`<div class="ln"><span>💸 Día más caro: ${esc(dayLabel(R.top[0]))}</span><b>${esc(fmtC(R.top[1],c))}</b></div>`:''}
   ${R.cats.length?`<h4>¿En qué se fue la plata?</h4>${R.cats.map(r=>`<div class="crow"><div class="hd"><b>${r.ic} ${esc(r.n)}</b><span>${esc(fmtC(r.s,c))} <span class="mut">· ${Math.round(r.s/(e.s||1)*100)}%</span></span></div><div class="bar"><i style="width:${(r.s/maxc*100).toFixed(1)}%"></i></div></div>`).join('')}`:''}
   ${mons.length>1||(mons[0]&&mons[0][0]!==c)?`<h4>Pagaste en</h4>${mons.map(([m,v])=>`<div class="ln"><span>${esc(m)} · ${esc((MONEDAS.find(x=>x[0]===m)||[0,m])[1])}</span><b>${esc(fmtC(v,m))}</b></div>`).join('')}`:''}
-  ${R.casa!==c?`<p class="help" style="margin:0">${R.rc?'En '+esc(R.casa)+' con '+esc(FX.rate(c,R.casa)?FX.when():'tu tasa fija')+': '+esc(fmtR(c,R.casa,R.rc))+'.':'Sin internet no tengo la tasa para mostrarlo en '+esc(R.casa)+'.'}</p>`:''}
+  ${R.casa!==c?`<p class="help" style="margin:0">${R.rc?'En '+esc(R.casa)+' con '+esc(FX.rate(c,R.casa)?FX.when(c,R.casa):'tu tasa fija')+': '+esc(fmtR(c,R.casa,R.rc))+'.':'Sin internet no tengo la tasa para mostrarlo en '+esc(R.casa)+'.'}</p>`:''}
   <div class="row end" style="flex-wrap:wrap"><button type="button" class="btn ghost" data-close>Cerrar</button><button type="button" class="btn" id="rs-sh">Compartir</button></div></div>`);
  $('#rs-sh').onclick=()=>compartir(t)}
 $('#t-rsm').onclick=()=>openResumen(T.find(v=>v.id===TID));
@@ -385,8 +392,8 @@ if(window.FIN_VOICE&&FIN_VOICE.bindButton)FIN_VOICE.bindButton($('#mic'),micGo);
 
 // ---------- arranque ----------
 claude.use('db').then(d=>{db=d;if(!d)return;
- d.collection('viajes').onSnapshot(s=>{T=s.docs.map(x=>Object.assign({id:x.id},x.data()));route()});
- d.collection('viajegastos').onSnapshot(s=>{X=s.docs.map(x=>Object.assign({id:x.id},x.data()));render()});
+ d.collection('viajes').onSnapshot(s=>{T=s.docs.map(x=>Object.assign({id:x.id},x.data()));FX.gT=1;if(FX.gX&&!FX.ok){FX.ok=1;FX.refresh()}route()});
+ d.collection('viajegastos').onSnapshot(s=>{X=s.docs.map(x=>Object.assign({id:x.id},x.data()));FX.gX=1;if(FX.gT&&!FX.ok){FX.ok=1;FX.refresh()}render()});
  d.collection('cuentas').onSnapshot(s=>{C=s.docs.map(x=>Object.assign({id:x.id},x.data())).filter(c=>c.nombre&&!c.archivada).sort((a,b)=>String(a.nombre).localeCompare(b.nombre))})});
 </script>
 </body>
