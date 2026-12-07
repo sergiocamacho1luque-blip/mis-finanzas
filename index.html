@@ -54,6 +54,7 @@ header .mes{font-size:14px;opacity:.75;margin:0;padding-inline-end:230px}
 header .big{font-size:clamp(36px,9vw,52px);font-weight:800;line-height:1.05;margin:4px 0 2px;white-space:nowrap}
 header .big.neg{color:#ff8a8a}
 #i-fx .fxr{display:flex;align-items:center;gap:10px;min-height:56px;border-top:1px solid var(--line)}#i-fx .fxr:first-of-type{border-top:0}#i-fx .dot,.fxleg .dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}#i-fx .fxn{flex:1;min-width:0;display:grid;gap:1px;text-align:start;background:none;border:0;padding:6px 0;color:var(--ink);font:inherit;cursor:pointer}#i-fx .fxn b{overflow-wrap:anywhere}#i-fx .fxn small{color:var(--mute);font-size:13px}#i-fx .fxp{min-height:38px;padding:0 16px;flex:none}#i-fx .fxok{color:#2e9e5b;font-weight:900;font-size:20px;padding:0 10px}.fxleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:12px;color:var(--mute)}.fxleg span{display:inline-flex;align-items:center;gap:5px}
+.dupg{display:grid;gap:8px}.dupc{display:grid;gap:6px}.dupc.keep{border-color:#2e9e5b}
 header .hpick{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;min-height:34px;max-width:100%;padding:0 12px 0 14px;border-radius:999px;border:1px solid #ffffff40;background:#ffffff14;color:#eef6f8;font-size:14px;font-weight:700;cursor:pointer}
 header .hpick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .hsel{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:1px solid var(--line);border-radius:14px;cursor:pointer}.hsel input,.hsel input[type=radio]{width:22px;height:22px;min-height:0;padding:0;border:0;flex:none;accent-color:var(--acc)}.hsel span{flex:1;min-width:0;overflow-wrap:anywhere}.hsel b{flex:none}.hsel:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
@@ -621,7 +622,7 @@ function renderPend(){const L=sorted().map(m=>[m,faltan(m)]).filter(x=>x[1].leng
   if(!ch){toast('Elige al menos un dato.');return}
   if(d.tipo==='pago'&&d.deuda&&!d.modo&&!esTarj(S.deudas.find(x=>x.id===d.deuda)))d.modo=minPend(d.deuda,id)>0?'minimo':'plazo';
   try{await put('movs',id,d);toast(faltan(d).length?'Guardado. Aún falta: '+faltan(d).map(k=>FL[k]).join(', '):'¡Listo, identificado!')}catch(_){}})}
-function alerts(){const A=[];const mk=thisMonth();const mes=S.movs.filter(m=>monthKey(m.fecha)===mk);const t=sums(mes);
+function alerts(){const A=[];{const n=new Date(),yms=[thisMonth(),iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7)];for(const ym of yms)for(const g of dupScan(ym))A.push(['red','Posible duplicado: '+(g.f?g.f.nombre+' aparece '+g.L.length+' veces':'dos gastos iguales de '+fmt(g.L[0].monto))+' en '+pd(ym+'-01').toLocaleDateString('es-CO',{month:'long'})+'. Toca para comparar.',()=>openDup(g)])}const mk=thisMonth();const mes=S.movs.filter(m=>monthKey(m.fecha)===mk);const t=sums(mes);
  const miss=S.movs.filter(m=>faltan(m).length);
  if(miss.length)A.push(['red',miss.length+(miss.length===1?' movimiento está':' movimientos están')+' por identificar (falta de dónde salió, a dónde fue o su categoría). Tócalo para completarlo.',()=>{location.hash='#inicio';setTimeout(()=>{const e=$('#i-pend');if(e)e.scrollIntoView({behavior:'smooth'})},60)}]);
  const tope=+S.cfg.tope||0;if(tope&&t.g>=tope)A.push(['red','Pasaste tu tope de gastos del mes: llevas '+fmt(t.g)+' de '+fmt(tope)+'.']);
@@ -1128,6 +1129,30 @@ function openRec(r){F={kind:'rec',old:r||null,rango:!!(r&&r.hasta)};
  $$('#rc-t button').forEach(b=>b.onclick=()=>{F.rango=b.dataset.t==='1';up()});up();
  if(r)$('#f-del').onclick=async()=>{closeSheet();await del('recordatorios',r.id);const{id:_,...x}=r;toast('Recordatorio eliminado',()=>put('recordatorios',r.id,x))}}
 function fuRecibido(f,ym=today().slice(0,7)){return S.movs.filter(m=>m.tipo==='ingreso'&&m.fuente===f.id&&monthKey(m.fecha)===ym)}
+
+// ---------- duplicados: gastos fijos anotados dos veces ----------
+const DWEAK=new Set(['casa','pago','pagos','factura','mensual','mensualidad','cuota','plan','mama','mio','mia','servicio','servicios','valor','cobro','gasto','fijo','pesos','tarjeta','cuenta','mes']);
+const dTok=s=>norm(s||'').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^\d+$/.test(w));
+function fxScore(f,m){const A=dTok(f.nombre),B=new Set(dTok([m.nota,m.titulo].join(' ')));let s=0;for(const w of A)if(B.has(w)||[...B].some(b=>b.startsWith(w)||w.startsWith(b)||(b.length>=5&&w.length>=5&&b.slice(0,5)===w.slice(0,5))))s+=DWEAK.has(w)?1:3;
+ const ym=monthKey(m.fecha),est=fxEst(f,ym);if(f.sub&&m.sub===f.sub&&m.cat===f.cat&&est&&Math.abs(m.monto-est)<=est*0.2)s+=3;else if(s&&est&&Math.abs(m.monto-est)<=est*0.05)s+=1;return s}
+function fxMatch(m){const ym=monthKey(m.fecha);let best=null;for(const f of fxDelMes(ym)){const sc=fxScore(f,m);if(sc>=3&&(!best||sc>best.sc))best={f,sc}}return best?{f:best.f,sc:best.sc,m:fxMov(best.f,ym),ym}:null}
+const dupOkKey=ids=>[...ids].sort().join('|');
+function dupOk(){try{return new Set(JSON.parse(localStorage.getItem('fin_dupok')||'[]'))}catch(_){return new Set()}}
+function dupScan(ym){const ok=dupOk(),out=[],G=S.movs.filter(m=>m.tipo==='gasto'&&monthKey(m.fecha)===ym),used=new Set();
+ for(const f of fxDelMes(ym)){const L=G.filter(m=>m.id==='fx-'+f.id+'-'+ym||m.fijo===f.id||(!m.fijo&&!String(m.id).startsWith('fx-')&&fxScore(f,m)>=3&&(fxMatch(m)||{}).f===f));if(L.length>1&&!ok.has(dupOkKey(L.map(m=>m.id)))){out.push({f,L,ym});L.forEach(m=>used.add(m.id))}}
+ const R=G.filter(m=>!used.has(m.id));for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j];if(a.monto===b.monto&&a.fecha===b.fecha&&a.cuenta===b.cuenta&&a.cat===b.cat&&!ok.has(dupOkKey([a.id,b.id])))out.push({f:null,L:[a,b],ym})}
+ return out}
+function openDup(g){const {f,L,ym}=g,mesN=cap(pd(ym+'-01').toLocaleDateString('es-CO',{month:'long'}));const linked=m=>m.id==='fx-'+(f&&f.id)+'-'+ym||(f&&m.fijo===f.id);
+ const keep=L.find(linked)||L[0],same=L.every(m=>m.monto===L[0].monto),tot=L.reduce((a,m)=>a+m.monto,0);
+ const card=m=>`<div class="card dupc${m===keep?' keep':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:20px">${fmt(m.monto)}</b><small class="hint">${linked(m)?'✔ Pago del gasto fijo':'✍ Anotado a mano'}</small></div>
+  <small>${esc(dayLab(m.fecha))} · ${esc(accName(m.cuenta)||'sin cuenta')}${m.nota?' · '+esc(m.nota):''}</small>${m===keep?'<small style="color:#2e9e5b;font-weight:700">Sugerido: dejar este</small>':''}<button type="button" class="ghost" data-dd="${esc(m.id)}" style="color:var(--red);min-height:38px">Eliminar este</button></div>`;
+ openSheet(`<h3>¿Gasto duplicado?</h3><p class="hint" style="margin:-6px 0 0">${f?`<b>${esc(f.nombre)}</b> aparece ${L.length} veces en ${esc(mesN)}.`:`Dos gastos iguales el mismo día, con la misma cuenta y categoría.`}</p>
+  <div class="dupg">${L.map(card).join('')}</div>
+  <div class="card" style="display:grid;gap:4px;background:var(--bg)"><b>Comparación</b><small>${same?'Mismo valor y mismo mes: lo más probable es que sea el mismo cobro anotado dos veces.':'Valores distintos ('+L.map(m=>fmt(m.monto)).join(' y ')+'): puede ser un cobro extra (reconexión, intereses, ajuste) o un error al anotar.'}</small>
+  <small>Hoy suman <b>${fmt(tot)}</b> en tus gastos de ${esc(mesN)}. Si eliminas ${L.length>2?'los otros':'el otro'} y dejas el sugerido, quedaría <b>${fmt(keep.monto)}</b>${f?' en '+esc(f.nombre):''} y tus gastos del mes bajarían <b>${fmt(tot-keep.monto)}</b>.</small></div>
+  <div class="row" style="flex-wrap:wrap"><button type="button" class="ghost" id="dup-ok">Son diferentes, no avisar más</button><button type="button" class="pri" data-close>Decidir después</button></div>`);
+ $$('[data-dd]').forEach(b=>b.onclick=async()=>{const m=S.movs.find(x=>x.id===b.dataset.dd);if(!m)return;const {id,...x}=m;closeSheet();await del('movs',id);toast('Eliminado: '+fmt(m.monto)+(m.nota?' · '+m.nota:''),()=>put('movs',id,x))});
+ $('#dup-ok').onclick=()=>{const s=dupOk();s.add(dupOkKey(L.map(m=>m.id)));try{localStorage.setItem('fin_dupok',JSON.stringify([...s]))}catch(_){}closeSheet();toast('Listo, no te vuelvo a avisar de estos.');renderAll()}}
 function fxDelMes(ym){const mo=+ym.slice(5,7);return S.fijos.filter(f=>(!f.inicio||f.inicio<=ym)&&(!f.fin||f.fin>=ym)&&!(f.omit||[]).includes(ym)&&(f.frecuencia!=='anual'||(+f.mes||1)===mo)&&fxPrecioM(f,ym).v>0)}
 function fxMov(f,ym){return S.movs.find(m=>m.id==='fx-'+f.id+'-'+ym)||S.movs.find(m=>m.fijo===f.id&&monthKey(m.fecha)===ym)}
 function fxEst(f,ym){const v=fxPrecioM(f,ym).v;if(!f.variable)return v;const L=S.movs.filter(m=>m.fijo===f.id||String(m.id).startsWith('fx-'+f.id+'-')).sort((a,b)=>b.fecha.localeCompare(a.fecha));return L.length?L[0].monto:v}
@@ -1285,6 +1310,12 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
     if(F.blkMode==='pagar'&&bo){const s=Math.max(0,bSaldo(bo)),take=Math.min(s,monto);if(take>0){await put('movs',null,{tipo:'bolsillo',accion:'retiro',prestado:false,bolsillo:bo.id,cuenta:'',monto:take,fecha:d.fecha,nota:'Pago a '+(dd.acreedor||dd.nombre),creado:d.creado-1});if(take>=monto)d.desdeBolsillo=bo.id}}}
   }else if(F.tipo==='transfer'){d.destino=$('#f-dst').value;d.cat='transfer';if(d.destino&&d.destino===d.cuenta){toast('La cuenta de origen y la de destino deben ser distintas.');return}}
   else{d.cat=$('#f-cat').value;d.sub=$('#f-sub').value||'';if(F.tipo==='ingreso')d.fuente=$('#f-fu').value||''}
+  if(F.tipo==='gasto'&&!F.id&&!F.dupOk){let hit=null;if(F.forceId){const ex=S.movs.find(m=>m.id===F.forceId),fj=ex&&S.fijos.find(x=>x.id===(ex.fijo||(F.keep||{}).fijo));if(ex&&fj)hit={f:fj,m:ex,ym:monthKey(ex.fecha),forced:1}}else if(!(F.keep&&F.keep.fijo))hit=fxMatch(d);if(hit){const f=hit.f,mesN=pd(hit.ym+'-01').toLocaleDateString('es-CO',{month:'long'});let box=$('#f-dup');if(!box){$('#sform h3').insertAdjacentHTML('afterend','<div id="f-dup" class="card" style="display:grid;gap:8px;border-color:var(--red)"></div>');box=$('#f-dup')}
+   box.innerHTML=hit.m?`<b>⚠️ Ya pagaste ${esc(f.nombre)} en ${esc(mesN)}: ${fmt(hit.m.monto)} el ${esc(dayLab(hit.m.fecha))}${hit.m.cuenta?' con '+esc(accName(hit.m.cuenta)):''}.</b><small>¿Esto es otro cobro distinto o lo estás anotando dos veces?</small><div class="row" style="flex-wrap:wrap;justify-content:flex-start"><button type="button" class="pri" id="fd-same">Era el mismo: no guardar</button><button type="button" class="ghost" id="fd-otro">Es otro cobro: guardar</button></div>`
+    :`<b>¿Es el pago de ${esc(f.nombre)} de ${esc(mesN)}?</b><small>Es uno de tus gastos fijos (aprox. ${fmt(fxEst(f,hit.ym))}). Si dices que sí, queda marcado como pagado en “Pagos fijos del mes”.</small><div class="row" style="flex-wrap:wrap;justify-content:flex-start"><button type="button" class="pri" id="fd-fx">Sí, márcalo como pagado</button><button type="button" class="ghost" id="fd-otro">No, es otro gasto</button></div>`;
+   box.scrollIntoView({block:'start'});const go=()=>{F.dupOk=true;$('#sform').requestSubmit()};
+   if($('#fd-same'))$('#fd-same').onclick=()=>{closeSheet();toast('No se guardó: '+f.nombre+' ya estaba pagado este mes.')};
+   $('#fd-otro').onclick=()=>{if(hit.forced){F.forceId='';if(F.keep)delete F.keep.fijo}go()};if($('#fd-fx'))$('#fd-fx').onclick=()=>{F.forceId='fx-'+f.id+'-'+hit.ym;F.keep=Object.assign({},F.keep||{},{fijo:f.id});go()};return}}
   const isNew=!F.id,split=F.split&&monto>F.split?F.split:0;closeSheet();
   if(split){const a=Object.assign({},d,{monto:split,modo:'minimo'}),b=Object.assign({},d,{monto:monto-split,modo:'plazo',creado:d.creado+1});
    const i1=await put('movs',null,a),i2=await put('movs',null,b);if(F.rec)await recMark(F.rec.id,F.rec.key,i1);toast('Anotado: mínimo '+fmt(split)+' + abono a plazo '+fmt(monto-split),async()=>{await del('movs',i1);await del('movs',i2)});return}
