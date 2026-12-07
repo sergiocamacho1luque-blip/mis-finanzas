@@ -577,10 +577,10 @@ function banner(txt){const b=$('#banner');b.hidden=!txt;b.textContent=txt||''}
 const esCred=id=>!!id&&S.cuentas.some(c=>c.id===id&&c.tipo==='credito');
 // i ingresos · g gastos (todos, incluidas compras con tarjeta) · p pagos a deudas · gc compras con tarjeta de crédito
 // q = lo que quedó de verdad en tus cuentas: las compras con tarjeta no salen de tus cuentas hasta que pagas la tarjeta (ese pago ya está en p)
-function sums(list){let i=0,g=0,p=0,gc=0;for(const m of list){if(m.tipo==='bolsillo'||m.tipo==='transfer')continue;if(m.tipo==='ingreso'){if(!esCred(m.cuenta))i+=m.monto}else if(m.tipo==='pago')p+=m.monto;else{g+=m.monto;if(esCred(m.cuenta))gc+=m.monto}}return{i,g,p,gc,sal:g-gc+p,q:i-(g-gc)-p}}
+function sums(list){let i=0,g=0,p=0,gc=0;for(const m of list){if(m.tipo==='bolsillo'||m.tipo==='transfer'||m.tipo==='ajuste')continue;if(m.tipo==='ingreso'){if(!esCred(m.cuenta))i+=m.monto}else if(m.tipo==='pago')p+=m.monto;else{g+=m.monto;if(esCred(m.cuenta))gc+=m.monto}}return{i,g,p,gc,sal:g-gc+p,q:i-(g-gc)-p}}
 function inRange(a,b){return S.movs.filter(m=>m.fecha>=a&&m.fecha<b)}
 function deudaSaldo(d){let s=+d.saldo||0;const b=d.baseTs||0;for(const m of S.movs){if((m.creado||0)<=b)continue;
- if(m.tipo==='gasto'&&d.cuenta&&m.cuenta===d.cuenta)s+=m.monto;if(m.tipo==='ingreso'&&d.cuenta&&m.cuenta===d.cuenta)s-=m.monto;if(m.tipo==='pago'&&m.deuda===d.id)s-=m.monto}return Math.max(0,s)}
+ if(m.tipo==='ajuste'&&m.deuda===d.id)s+=(m.signo<0?-1:1)*m.monto;if(m.tipo==='gasto'&&d.cuenta&&m.cuenta===d.cuenta)s+=m.monto;if(m.tipo==='ingreso'&&d.cuenta&&m.cuenta===d.cuenta)s-=m.monto;if(m.tipo==='pago'&&m.deuda===d.id)s-=m.monto}return Math.max(0,s)}
 function pagadoMes(d){return S.movs.filter(m=>m.tipo==='pago'&&m.deuda===d.id&&monthKey(m.fecha)===thisMonth()).reduce((a,m)=>a+m.monto,0)}
 const apartado=d=>S.bolsillos.find(x=>x.deuda===d.id);
 const blq=d=>d&&d.bloqueActivo!==false&&Number(d.bloque)>0?Number(d.bloque):0;
@@ -597,7 +597,7 @@ function simular(e,B,o={}){const ds=snap(),sch=[];if(!ds.length)return{meses:0,i
   if(mes>3&&B<=0)return{meses:null,int,sch}}return{meses:mes,int,sch}}
 function mesesTxt(n){if(n===null)return 'Nunca, con este aporte';if(!n)return 'Sin deudas';const d=new Date();d.setMonth(d.getMonth()+n);return n+(n===1?' mes':' meses')+' · '+d.toLocaleDateString('es-CO',{month:'short',year:'numeric'})}
 
-function faltan(m){const f=[];if(m.tipo==='bolsillo'){if(!m.bolsillo||!S.bolsillos.some(b=>b.id===m.bolsillo))f.push('bolsillo');if(m.accion==='retiro'&&(m.prestado===null||m.prestado===undefined))f.push('prestado');return f}
+function faltan(m){const f=[];if(m.tipo==='ajuste'||(m.tipo==='bolsillo'&&m.accion==='ajuste'))return f;if(m.tipo==='bolsillo'){if(!m.bolsillo||!S.bolsillos.some(b=>b.id===m.bolsillo))f.push('bolsillo');if(m.accion==='retiro'&&(m.prestado===null||m.prestado===undefined))f.push('prestado');return f}
  if(!m.desdeBolsillo&&(!m.cuenta||!S.cuentas.some(c=>c.id===m.cuenta)))f.push('cuenta');if(m.tipo==='transfer'){if(!m.destino||!S.cuentas.some(c=>c.id===m.destino))f.push('destino');return f}if((m.tipo==='gasto'||m.tipo==='ingreso')&&(!m.cat||!CATS.some(c=>c.id===m.cat)))f.push('cat');
  if(m.tipo==='pago'&&(!m.deuda||!S.deudas.some(d=>d.id===m.deuda)))f.push('deuda');return f}
 const FL={destino:'cuenta de destino',cuenta:'cuenta',cat:'categoría',deuda:'deuda',bolsillo:'bolsillo',prestado:'si es prestada'};
@@ -654,7 +654,9 @@ function alerts(){const A=[];{const n=new Date(),yms=[thisMonth(),iso(new Date(n
 // ---------- render ----------
 const MODO={minimo:'Pago mínimo',plazo:'Abono · reducción de plazo',cuota:'Abono · reducción de cuota'};
 const MODOSEL={minimo:'Pago mínimo (por la app)',plazo:'Abono · reducción de plazo (recomendado · en oficina física)',cuota:'Abono · reducción de cuota'};
-function mvRow(m,id){if(m.tipo==='transfer'){const fl=faltan(m),lab='Entre mis cuentas';return `<button type="button" class="mv${fl.length?' miss':''}" data-id="${esc(id)}"><span class="dot" style="background:#4a5a66"></span><span><b>${esc(m.nota||lab)}</b>${fl.length?`<small class="miss">Por identificar: ${esc(fl.map(k=>FL[k]).join(', '))}</small>`:`<small>${esc(accName(m.cuenta)||'¿?')} → ${esc(accName(m.destino)||'¿?')}</small>`}</span><span class="amt" style="color:var(--mute)">↔ $${fmtN(m.monto)}</span></button>`}
+function mvRow(m,id){if(m.tipo==='ajuste'||(m.tipo==='bolsillo'&&m.accion==='ajuste')){const dn=m.tipo==='bolsillo'?'Bolsillo '+bolName(m.bolsillo):m.deuda?debtName(m.deuda):accName(m.cuenta),up=m.signo>=0;
+  return `<button type="button" class="mv" data-id="${esc(id)}"><span class="dot" style="background:#9aa6ad"></span><span><b>⚖️ Ajuste de recalibración</b><small>${esc(dn||'¿?')} · ${m.deuda?(up?'la deuda sube':'la deuda baja'):(up?'faltaba anotar':'sobraba')} · no cuenta como ingreso ni gasto</small></span><span class="amt" style="color:var(--mute)">${up?'+':'−'}$${fmtN(m.monto)}</span></button>`}
+ if(m.tipo==='transfer'){const fl=faltan(m),lab='Entre mis cuentas';return `<button type="button" class="mv${fl.length?' miss':''}" data-id="${esc(id)}"><span class="dot" style="background:#4a5a66"></span><span><b>${esc(m.nota||lab)}</b>${fl.length?`<small class="miss">Por identificar: ${esc(fl.map(k=>FL[k]).join(', '))}</small>`:`<small>${esc(accName(m.cuenta)||'¿?')} → ${esc(accName(m.destino)||'¿?')}</small>`}</span><span class="amt" style="color:var(--mute)">↔ $${fmtN(m.monto)}</span></button>`}
  if(m.tipo==='bolsillo'){const bn=bolName(m.bolsillo),lab=m.accion==='retiro'?(m.prestado?'Préstamo de ':'Retiro de ')+bn:m.accion==='devolucion'?'Devolución a '+bn:'Aporte a '+bn,col=m.accion==='retiro'?(m.prestado?'#c81e1e':'#7d8b92'):'#2e9e5b';
   const fl=faltan(m);return `<button type="button" class="mv${fl.length?' miss':''}" data-id="${esc(id)}"><span class="dot" style="background:${col}"></span><span><b>${m.prueba?'<span class="tag" style="background:var(--brown);margin:0 6px 0 0">PRUEBA</span>':''}${esc(m.nota||lab)}</b>${fl.length?`<small class="miss">Por identificar: ${esc(fl.map(k=>FL[k]).join(', '))}</small>`:`<small>${esc(lab)}${m.cuenta?' · '+esc(accName(m.cuenta)):''}</small>`}</span><span class="amt" style="color:${col}">${m.accion==='retiro'?'↓':'↑'} $${fmtN(m.monto)}</span></button>`}
  const c=m.tipo==='pago'?['pago',(esTarj(S.deudas.find(x=>x.id===m.deuda))?'Pago':MODO[m.modo]||'Pago')+' · '+debtName(m.deuda),m.modo==='cuota'?'#d9822b':m.modo==='plazo'?'#2e9e5b':'#a8551b']:catOf(m.cat);const acc=accName(m.cuenta);
@@ -862,10 +864,10 @@ function renderAjustes(){renderFuentes();{const ci=$('#c-ini');if(ci&&document.a
    return `<div class="acc"><span style="flex:1"><b>${esc(c.nombre)}</b>${sub?`<small>${esc(sub)}</small>`:''}${ex?`<small>${esc(ex)}</small>`:''}${barH}</span><button type="button" class="lnk" data-ac="${esc(c.id)}">Editar</button></div>`}).join('')+'</div>'}).join(''):'<p class="empty">Aún no tienes medios de pago. Agrega tus tarjetas, cuentas y billeteras.</p>';
  $$('[data-ac]').forEach(b=>b.onclick=()=>openCuenta(S.cuentas.find(c=>c.id===b.dataset.ac)))}
 function cardDebt(cid){return S.deudas.find(d=>d.cuenta===cid&&(d.clase||'tarjeta')==='tarjeta')}
-function cuentaSaldo(c){if(c.saldoBase===undefined||c.saldoBase===null||c.saldoBase==='')return null;let s=+c.saldoBase;for(const m of S.movs){if(m.tipo==='transfer'){if((m.creado||0)<=(c.baseTs||0))continue;if(m.cuenta===c.id)s-=m.monto;if(m.destino===c.id)s+=m.monto;continue}const mc=m.tipo==='bolsillo'?(m.cuenta||(S.bolsillos.find(b=>b.id===m.bolsillo)||{}).cuenta):m.cuenta;if(mc!==c.id||(m.creado||0)<=(c.baseTs||0))continue;s+=m.tipo==='bolsillo'?(m.accion==='retiro'?m.monto:-m.monto):m.tipo==='ingreso'?m.monto:-m.monto}return s}
+function cuentaSaldo(c){if(c.saldoBase===undefined||c.saldoBase===null||c.saldoBase==='')return null;let s=+c.saldoBase;for(const m of S.movs){if(m.tipo==='ajuste'){if(m.cuenta===c.id&&(m.creado||0)>(c.baseTs||0))s+=(m.signo<0?-1:1)*m.monto;continue}if(m.tipo==='bolsillo'&&m.accion==='ajuste')continue;if(m.tipo==='transfer'){if((m.creado||0)<=(c.baseTs||0))continue;if(m.cuenta===c.id)s-=m.monto;if(m.destino===c.id)s+=m.monto;continue}const mc=m.tipo==='bolsillo'?(m.cuenta||(S.bolsillos.find(b=>b.id===m.bolsillo)||{}).cuenta):m.cuenta;if(mc!==c.id||(m.creado||0)<=(c.baseTs||0))continue;s+=m.tipo==='bolsillo'?(m.accion==='retiro'?m.monto:-m.monto):m.tipo==='ingreso'?m.monto:-m.monto}return s}
 const bolName=id=>{const b=S.bolsillos.find(x=>x.id===id);return b?b.nombre:'bolsillo'};
 const bMovs=b=>S.movs.filter(m=>m.tipo==='bolsillo'&&m.bolsillo===b.id);
-function bSaldo(b){let s=+b.saldoBase||0;for(const m of bMovs(b))if((m.creado||0)>(b.baseTs||0))s+=m.accion==='retiro'?-m.monto:m.monto;return s}
+function bSaldo(b){let s=+b.saldoBase||0;for(const m of bMovs(b))if((m.creado||0)>(b.baseTs||0))s+=m.accion==='retiro'?-m.monto:m.accion==='ajuste'?(m.signo<0?-1:1)*m.monto:m.monto;return s}
 function bDebe(b){return bOpen(b).reduce((a,o)=>a+o.rest,0)}
 function bAporteMes(b){return bMovs(b).filter(m=>m.accion==='aporte'&&!m.entreBolsillos&&monthKey(m.fecha)===thisMonth()).reduce((a,m)=>a+m.monto,0)}
 function bOpen(b){let dev=bMovs(b).filter(m=>m.accion==='devolucion').reduce((a,m)=>a+m.monto,0);const out=[];
@@ -1534,7 +1536,12 @@ $('#fab').onclick=()=>openMov({});
 $('#m-search').addEventListener('input',()=>{MVN=40;renderMovs()});
 $('#m-acc').onchange=e=>{MACC=e.target.value;MVN=40;renderMovs()};
 $('#m-filt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){MF=b.dataset.f;MVN=40;renderMovs()}});
-document.addEventListener('click',e=>{const r=e.target.closest('.mv[data-id]');if(r){const m=S.movs.find(x=>x.id===r.dataset.id);if(m)openMov(m)}});
+function openAjuste(m){const dn=m.tipo==='bolsillo'?'Bolsillo '+bolName(m.bolsillo):m.deuda?debtName(m.deuda):accName(m.cuenta);F={kind:'ajuste'};
+ openSheet(`<h3>⚖️ Ajuste de recalibración</h3><p style="margin:0"><b>${esc(dn)}</b> · ${esc(dayLab(m.fecha))}</p><p style="margin:0;font-size:22px;font-weight:800">${m.signo>=0?'+':'−'}${fmt(m.monto)}</p>
+ <p class="hint" style="margin:0">${esc(m.nota||'')} Corrige la diferencia entre lo anotado en la app y el saldo real. No cuenta como ingreso ni como gasto.</p>
+ <div class="row"><button type="button" class="ghost" id="aj-del" style="color:var(--red)">Eliminar ajuste</button><button type="button" class="pri" data-close>Cerrar</button></div>`);
+ $('#aj-del').onclick=async()=>{const {id,...x}=m;closeSheet();await del('movs',id);toast('Ajuste eliminado',()=>put('movs',id,x))}}
+document.addEventListener('click',e=>{const r=e.target.closest('.mv[data-id]');if(r){const m=S.movs.find(x=>x.id===r.dataset.id);if(m)(m.tipo==='ajuste'||(m.tipo==='bolsillo'&&m.accion==='ajuste')?openAjuste:openMov)(m)}});
 $('#r-mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){P=b.dataset.m==='dia'?{mode:'dia',a:today(),off:0}:{mode:b.dataset.m,off:0};RAX=false;renderResumen()}});
 $('#r-prev').onclick=()=>shiftP(-1);$('#r-next').onclick=()=>shiftP(1);$('#r-cal').onclick=openCal;
 $('#d-cmp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)saveCfg({estrategia:b.dataset.e})});
