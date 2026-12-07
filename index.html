@@ -622,7 +622,7 @@ function renderPend(){const L=sorted().map(m=>[m,faltan(m)]).filter(x=>x[1].leng
   if(!ch){toast('Elige al menos un dato.');return}
   if(d.tipo==='pago'&&d.deuda&&!d.modo&&!esTarj(S.deudas.find(x=>x.id===d.deuda)))d.modo=minPend(d.deuda,id)>0?'minimo':'plazo';
   try{await put('movs',id,d);toast(faltan(d).length?'Guardado. Aún falta: '+faltan(d).map(k=>FL[k]).join(', '):'¡Listo, identificado!')}catch(_){}})}
-function alerts(){const A=[];{const n=new Date(),yms=[thisMonth(),iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7)];for(const ym of yms)for(const g of dupScan(ym))A.push(['red','Posible duplicado: '+(g.f?g.f.nombre+' aparece '+g.L.length+' veces':'dos gastos iguales de '+fmt(g.L[0].monto))+' en '+pd(ym+'-01').toLocaleDateString('es-CO',{month:'long'})+'. Toca para comparar.',()=>openDup(g)])}const mk=thisMonth();const mes=S.movs.filter(m=>monthKey(m.fecha)===mk);const t=sums(mes);
+function alerts(){const A=[];{const n=new Date(),yms=[thisMonth(),iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7)];for(const ym of yms)for(const g of dupScan(ym))A.push(['red','Posible duplicado: '+(g.f?g.f.nombre+' aparece '+g.L.length+' veces con el mismo valor ('+fmt(g.L[0].monto)+')':'“'+(g.L[0].nota||'')+'” aparece 2 veces por '+fmt(g.L[0].monto))+' en '+pd(ym+'-01').toLocaleDateString('es-CO',{month:'long'})+'. Toca para comparar.',()=>openDup(g)])}const mk=thisMonth();const mes=S.movs.filter(m=>monthKey(m.fecha)===mk);const t=sums(mes);
  const miss=S.movs.filter(m=>faltan(m).length);
  if(miss.length)A.push(['red',miss.length+(miss.length===1?' movimiento está':' movimientos están')+' por identificar (falta de dónde salió, a dónde fue o su categoría). Tócalo para completarlo.',()=>{location.hash='#inicio';setTimeout(()=>{const e=$('#i-pend');if(e)e.scrollIntoView({behavior:'smooth'})},60)}]);
  const tope=+S.cfg.tope||0;if(tope&&t.g>=tope)A.push(['red','Pasaste tu tope de gastos del mes: llevas '+fmt(t.g)+' de '+fmt(tope)+'.']);
@@ -1133,20 +1133,26 @@ function fuRecibido(f,ym=today().slice(0,7)){return S.movs.filter(m=>m.tipo==='i
 // ---------- duplicados: gastos fijos anotados dos veces ----------
 const DWEAK=new Set(['casa','pago','pagos','factura','mensual','mensualidad','cuota','plan','mama','mio','mia','servicio','servicios','valor','cobro','gasto','fijo','pesos','tarjeta','cuenta','mes']);
 const dTok=s=>norm(s||'').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^\d+$/.test(w));
-function fxScore(f,m){const A=dTok(f.nombre),B=new Set(dTok([m.nota,m.titulo].join(' ')));let s=0;for(const w of A)if(B.has(w)||[...B].some(b=>b.startsWith(w)||w.startsWith(b)||(b.length>=5&&w.length>=5&&b.slice(0,5)===w.slice(0,5))))s+=DWEAK.has(w)?1:3;
- const ym=monthKey(m.fecha),est=fxEst(f,ym);if(f.sub&&m.sub===f.sub&&m.cat===f.cat&&est&&Math.abs(m.monto-est)<=est*0.2)s+=3;else if(s&&est&&Math.abs(m.monto-est)<=est*0.05)s+=1;return s}
-function fxMatch(m){const ym=monthKey(m.fecha);let best=null;for(const f of fxDelMes(ym)){const sc=fxScore(f,m);if(sc>=3&&(!best||sc>best.sc))best={f,sc}}return best?{f:best.f,sc:best.sc,m:fxMov(best.f,ym),ym}:null}
+// nombres parecidos: la mayoría de las palabras importantes deben coincidir ("Cel" = "Celular"); una sola palabra suelta como "moto" no basta
+function nameSim(a,b){const A=[...new Set(dTok(a).filter(w=>!DWEAK.has(w)))],B=[...new Set(dTok(b).filter(w=>!DWEAK.has(w)))];if(!A.length||!B.length)return false;
+ const eq=(x,y)=>x===y||(Math.min(x.length,y.length)>=3&&(x.startsWith(y)||y.startsWith(x)));const sh=A.filter(w=>B.some(v=>eq(w,v))).length;return sh>0&&sh/Math.min(A.length,B.length)>0.5}
+const mismoValor=(a,b)=>Math.abs(a-b)<1;
+// ¿este gasto corresponde a un gasto fijo del mes? dup = ya pagado con el MISMO valor; si no está pagado, sugiere marcarlo (valor cercano)
+function fxMatch(m){const ym=monthKey(m.fecha);let best=null;for(const f of fxDelMes(ym)){if(!nameSim(f.nombre,[m.nota,m.titulo].join(' ')))continue;const paid=fxMov(f,ym);
+  if(paid){if(paid.id!==m.id&&mismoValor(paid.monto,m.monto))return{f,m:paid,ym}}else{const est=fxEst(f,ym);if(!est||Math.abs(m.monto-est)<=est*0.2)best=best||{f,m:null,ym}}}return best}
 const dupOkKey=ids=>[...ids].sort().join('|');
 function dupOk(){try{return new Set(JSON.parse(localStorage.getItem('fin_dupok')||'[]'))}catch(_){return new Set()}}
-function dupScan(ym){const ok=dupOk(),out=[],G=S.movs.filter(m=>m.tipo==='gasto'&&monthKey(m.fecha)===ym),used=new Set();
- for(const f of fxDelMes(ym)){const L=G.filter(m=>m.id==='fx-'+f.id+'-'+ym||m.fijo===f.id||(!m.fijo&&!String(m.id).startsWith('fx-')&&fxScore(f,m)>=3&&(fxMatch(m)||{}).f===f));if(L.length>1&&!ok.has(dupOkKey(L.map(m=>m.id)))){out.push({f,L,ym});L.forEach(m=>used.add(m.id))}}
- const R=G.filter(m=>!used.has(m.id));for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j];if(a.monto===b.monto&&a.fecha===b.fecha&&a.cuenta===b.cuenta&&a.cat===b.cat&&!ok.has(dupOkKey([a.id,b.id])))out.push({f:null,L:[a,b],ym})}
+function dupScan(ym){const ok=dupOk(),out=[],G=S.movs.filter(m=>m.tipo==='gasto'&&monthKey(m.fecha)===ym),used=new Set(),nm=m=>[m.nota,m.titulo].join(' ');
+ for(const f of fxDelMes(ym)){const C=G.filter(m=>m.id==='fx-'+f.id+'-'+ym||m.fijo===f.id||(!m.fijo&&nameSim(f.nombre,nm(m))));
+  for(const a of C){const L=C.filter(x=>mismoValor(x.monto,a.monto));if(L.length>1&&!L.some(x=>used.has(x.id))&&!ok.has(dupOkKey(L.map(x=>x.id)))){out.push({f,L,ym});L.forEach(x=>used.add(x.id))}}}
+ const R=G.filter(m=>!used.has(m.id));for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j];if(used.has(a.id)||used.has(b.id))continue;
+  if(mismoValor(a.monto,b.monto)&&(nameSim(nm(a),nm(b))||(norm(nm(a)).trim()&&norm(nm(a)).trim()===norm(nm(b)).trim()))&&!ok.has(dupOkKey([a.id,b.id]))){out.push({f:null,L:[a,b],ym});used.add(a.id);used.add(b.id)}}
  return out}
 function openDup(g){const {f,L,ym}=g,mesN=cap(pd(ym+'-01').toLocaleDateString('es-CO',{month:'long'}));const linked=m=>m.id==='fx-'+(f&&f.id)+'-'+ym||(f&&m.fijo===f.id);
  const keep=L.find(linked)||L[0],same=L.every(m=>m.monto===L[0].monto),tot=L.reduce((a,m)=>a+m.monto,0);
  const card=m=>`<div class="card dupc${m===keep?' keep':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:20px">${fmt(m.monto)}</b><small class="hint">${linked(m)?'✔ Pago del gasto fijo':'✍ Anotado a mano'}</small></div>
   <small>${esc(dayLab(m.fecha))} · ${esc(accName(m.cuenta)||'sin cuenta')}${m.nota?' · '+esc(m.nota):''}</small>${m===keep?'<small style="color:#2e9e5b;font-weight:700">Sugerido: dejar este</small>':''}<button type="button" class="ghost" data-dd="${esc(m.id)}" style="color:var(--red);min-height:38px">Eliminar este</button></div>`;
- openSheet(`<h3>¿Gasto duplicado?</h3><p class="hint" style="margin:-6px 0 0">${f?`<b>${esc(f.nombre)}</b> aparece ${L.length} veces en ${esc(mesN)}.`:`Dos gastos iguales el mismo día, con la misma cuenta y categoría.`}</p>
+ openSheet(`<h3>¿Gasto duplicado?</h3><p class="hint" style="margin:-6px 0 0">${f?`<b>${esc(f.nombre)}</b> aparece ${L.length} veces en ${esc(mesN)}.`:`Dos gastos con el mismo valor y el mismo nombre en el mismo mes.`}</p>
   <div class="dupg">${L.map(card).join('')}</div>
   <div class="card" style="display:grid;gap:4px;background:var(--bg)"><b>Comparación</b><small>${same?'Mismo valor y mismo mes: lo más probable es que sea el mismo cobro anotado dos veces.':'Valores distintos ('+L.map(m=>fmt(m.monto)).join(' y ')+'): puede ser un cobro extra (reconexión, intereses, ajuste) o un error al anotar.'}</small>
   <small>Hoy suman <b>${fmt(tot)}</b> en tus gastos de ${esc(mesN)}. Si eliminas ${L.length>2?'los otros':'el otro'} y dejas el sugerido, quedaría <b>${fmt(keep.monto)}</b>${f?' en '+esc(f.nombre):''} y tus gastos del mes bajarían <b>${fmt(tot-keep.monto)}</b>.</small></div>
