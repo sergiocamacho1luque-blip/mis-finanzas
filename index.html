@@ -573,10 +573,13 @@ function toast(msg,undo){const t=$('#toast');t.textContent='';const s=document.c
 function banner(txt){const b=$('#banner');b.hidden=!txt;b.textContent=txt||''}
 
 // ---------- cálculos ----------
-function sums(list){let i=0,g=0,p=0;for(const m of list){if(m.tipo==='bolsillo'||m.tipo==='transfer')continue;if(m.tipo==='ingreso')i+=m.monto;else if(m.tipo==='pago')p+=m.monto;else g+=m.monto}return{i,g,p}}
+const esCred=id=>!!id&&S.cuentas.some(c=>c.id===id&&c.tipo==='credito');
+// i ingresos · g gastos (todos, incluidas compras con tarjeta) · p pagos a deudas · gc compras con tarjeta de crédito
+// q = lo que quedó de verdad en tus cuentas: las compras con tarjeta no salen de tus cuentas hasta que pagas la tarjeta (ese pago ya está en p)
+function sums(list){let i=0,g=0,p=0,gc=0;for(const m of list){if(m.tipo==='bolsillo'||m.tipo==='transfer')continue;if(m.tipo==='ingreso'){if(!esCred(m.cuenta))i+=m.monto}else if(m.tipo==='pago')p+=m.monto;else{g+=m.monto;if(esCred(m.cuenta))gc+=m.monto}}return{i,g,p,gc,sal:g-gc+p,q:i-(g-gc)-p}}
 function inRange(a,b){return S.movs.filter(m=>m.fecha>=a&&m.fecha<b)}
 function deudaSaldo(d){let s=+d.saldo||0;const b=d.baseTs||0;for(const m of S.movs){if((m.creado||0)<=b)continue;
- if(m.tipo==='gasto'&&d.cuenta&&m.cuenta===d.cuenta)s+=m.monto;if(m.tipo==='pago'&&m.deuda===d.id)s-=m.monto}return Math.max(0,s)}
+ if(m.tipo==='gasto'&&d.cuenta&&m.cuenta===d.cuenta)s+=m.monto;if(m.tipo==='ingreso'&&d.cuenta&&m.cuenta===d.cuenta)s-=m.monto;if(m.tipo==='pago'&&m.deuda===d.id)s-=m.monto}return Math.max(0,s)}
 function pagadoMes(d){return S.movs.filter(m=>m.tipo==='pago'&&m.deuda===d.id&&monthKey(m.fecha)===thisMonth()).reduce((a,m)=>a+m.monto,0)}
 const apartado=d=>S.bolsillos.find(x=>x.deuda===d.id);
 const blq=d=>d&&d.bloqueActivo!==false&&Number(d.bloque)>0?Number(d.bloque):0;
@@ -662,7 +665,7 @@ function bars(el,rows,total){el.innerHTML=rows.length?rows.map(([lab,v,col,ck,on
 function byCat(list,sel){const m={};for(const x of list)if(x.tipo==='gasto'){const k=x.cat&&CATS.some(c=>c.id===x.cat)?x.cat:'__';m[k]=(m[k]||0)+x.monto}return Object.entries(m).map(([k,v])=>{if(k==='__')return['Por identificar',v,'#c81e1e'];const c=catOf(k);return sel===undefined?[c[1],v,c[2]]:[c[1],v,c[2],k,sel===k]}).sort((a,b)=>b[1]-a[1])}
 let RC='';
 
-function renderHead(){const t=sums(S.movs.filter(m=>monthKey(m.fecha)===thisMonth()));const bal=t.i-t.g-t.p;
+function renderHead(){const t=sums(S.movs.filter(m=>monthKey(m.fecha)===thisMonth()));const bal=t.q;
  $('#h-mes').textContent=cap(new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'}));
  {const PLh=plata(),HS=hSel().filter(id=>PLh.rows.some(r=>!r.orphan&&r.id===id)),RS=HS.length?PLh.rows.filter(r=>HS.includes(r.id)):PLh.rows.filter(r=>!r.orphan),val=RS.reduce((a,r)=>a+(r.disp||0),0),unkh=RS.filter(r=>!r.known).length;$('#h-bal').textContent=fmt(val);$('#h-bal').classList.toggle('neg',val<0);
  $('#h-lbl').textContent=HS.length?RS.map(r=>r.nombre).join(' + '):'Todas mis cuentas';
@@ -706,7 +709,7 @@ function renderMChart(){const n=new Date(),ym=today().slice(0,7),pm=iso(new Date
  const sel=rows.find(r=>r.k===MCAT),pname={mes:cap(n.toLocaleDateString('es-CO',{month:'long'})),ant:cap(new Date(n.getFullYear(),n.getMonth()-1,1).toLocaleDateString('es-CO',{month:'long'})),todo:'Todo'};
  $('#m-chart').innerHTML=`<div class="mc-head"><b>¿En qué se fue la plata?</b><div class="seg" id="mc-p" style="flex:none">${[['mes','Este mes'],['ant','Mes pasado'],['todo','Todo']].map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${MP===k}" style="min-height:36px;padding:0 10px;font-size:13px;white-space:nowrap;flex:1 1 auto">${l}</button>`).join('')}</div></div>
  ${MP==='todo'?'':(()=>{const mk=MP==='mes'?ym:pm,ds={};for(const m of S.movs)if(monthKey(m.fecha)===mk&&(!MACC||movAcc(m,MACC)))ds[m.fecha]=(ds[m.fecha]||0)+1;const D=Object.keys(ds).sort().reverse();if(MDAY&&!D.includes(MDAY))D.unshift(MDAY);return `<label class="mc-day">Día<select id="mc-d"><option value="">Todo el mes</option>${D.map(d=>`<option value="${d}"${d===MDAY?' selected':''}>${esc(cap(pd(d).toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short'})))} · ${ds[d]||0} mov.</option>`).join('')}</select></label>`})()}
- <div class="mc-flow"><div><small>Entró</small><b style="color:var(--sea)">${fmt(t.i)}</b></div><div><small>Salió</small><b>${fmt(t.g+t.p)}</b></div><div><small>Quedó</small><b style="color:${t.i-t.g-t.p<0?'var(--red)':'inherit'}">${fmt(t.i-t.g-t.p)}</b></div></div>
+ <div class="mc-flow"><div><small>Entró</small><b style="color:var(--sea)">${fmt(t.i)}</b></div><div><small>Salió</small><b>${fmt(t.sal)}</b></div><div><small>Quedó</small><b style="color:${t.q<0?'var(--red)':'inherit'}">${fmt(t.q)}</b></div></div>
  ${tot?`<div class="mc-body"><div class="mc-donut"><svg viewBox="0 0 100 100" role="img" aria-label="Gastos por categoría"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="14"/>${arcs}</svg><div class="ctr"><small>${sel?esc(sel.nombre):'Gastos · '+esc((MDAY?pd(MDAY).toLocaleDateString('es-CO',{day:'numeric',month:'short'}):pname[MP]))}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}% del total</small>`:`<small>${G.length} ${G.length===1?'gasto':'gastos'}</small>`}</div></div>
  <div class="mc-leg">${rows.map(r=>`<button type="button" class="mc-li" data-k="${esc(r.k)}" aria-pressed="${MCAT===r.k}"><i style="background:${esc(r.color)}"></i><span>${esc(r.nombre)}</span><b>${fmt(r.v)}<small>${Math.round(r.v/tot*100)}%</small></b></button>`).join('')}
  <p class="hint" style="margin:2px 0 0;font-size:12px">${MCAT?'Mostrando solo esa categoría abajo. Toca otra vez para ver todo.':'Toca una categoría para ver solo sus movimientos.'}</p></div></div>`:`<p class="empty" style="padding:8px">Sin gastos en este periodo.</p>`}`;
@@ -720,7 +723,7 @@ function renderMovs(){renderMChart();const filt=[['todos','Todos'],['gasto','Gas
  if(MDAY)L=L.filter(m=>m.fecha===MDAY);if(MACC)L=L.filter(m=>movAcc(m,MACC));
  {const sel=$('#m-acc'),CU=S.cuentas.filter(c=>c.tipo!=='credito'),CR=S.cuentas.filter(c=>c.tipo==='credito'),o=c=>`<option value="${esc(c.id)}"${c.id===MACC?' selected':''}>${esc(c.nombre)}</option>`;
   sel.innerHTML=`<option value="">Todas las cuentas y tarjetas</option>${CU.length?`<optgroup label="Cuentas y efectivo">${CU.map(o).join('')}</optgroup>`:''}${CR.length?`<optgroup label="Tarjetas de crédito">${CR.map(o).join('')}</optgroup>`:''}`;sel.classList.toggle('on',!!MACC);
-  const sm=$('#m-accsum');if(MACC||MDAY){let sal=0,ent=0;for(const m of L){const out=m.tipo==='gasto'||m.tipo==='pago'||(m.tipo==='transfer'&&(!MACC||m.cuenta===MACC))||(m.tipo==='bolsillo'&&m.accion!=='retiro'),inn=m.tipo==='ingreso'||(m.tipo==='transfer'&&MACC&&m.destino===MACC)||(m.tipo==='bolsillo'&&m.accion==='retiro');if(m.tipo==='transfer'&&!MACC)continue;if(out)sal+=m.monto;else if(inn)ent+=m.monto}
+  const sm=$('#m-accsum');if(MACC||MDAY){let sal=0,ent=0;for(const m of L){const out=m.tipo==='gasto'||m.tipo==='pago'||(m.tipo==='transfer'&&(!MACC||m.cuenta===MACC))||(m.tipo==='bolsillo'&&m.accion!=='retiro'),inn=m.tipo==='ingreso'||(m.tipo==='transfer'&&MACC&&m.destino===MACC)||(m.tipo==='bolsillo'&&m.accion==='retiro');if(m.tipo==='transfer'&&!MACC)continue;if(!MACC&&(m.tipo==='gasto'||m.tipo==='ingreso')&&esCred(m.cuenta))continue;if(out)sal+=m.monto;else if(inn)ent+=m.monto}
    sm.hidden=false;sm.innerHTML=`<span>${L.length} ${L.length===1?'movimiento':'movimientos'}${MACC?' con <b>'+esc(accName(MACC))+'</b>':''}${MDAY?' el '+esc(pd(MDAY).toLocaleDateString('es-CO',{day:'numeric',month:'long'})):''}</span><span>Salió <b>${fmt(sal)}</b>${ent?' · Entró <b>'+fmt(ent)+'</b>':''}</span><button type="button" class="lnk" id="m-clr">Quitar filtros</button>`;$('#m-clr').onclick=()=>{MACC='';MDAY='';MVN=40;renderMovs()}}else sm.hidden=true}
  if(q)L=L.filter(m=>norm([m.nota,catOf(m.cat)[1],accName(m.cuenta),m.tipo==='pago'?debtName(m.deuda):''].join(' ')).includes(q));
  let h='',last='';for(const m of L.slice(0,MVN)){if(m.fecha!==last){last=m.fecha;h+=`<p class="day">${esc(dayLab(m.fecha))}</p>`}h+=mvRow(m,m.id)}
@@ -833,7 +836,7 @@ function renderResumen(){$('#r-mode').innerHTML=[['dia','Día'],['semana','Seman
  {const pre=INI()&&R.a<INI();$('#r-pre').hidden=!pre;if(pre)$('#r-pre span').textContent=R.b<=INI()?'Este periodo es anterior al inicio de la app ('+dmes(INI())+'): los datos están incompletos y no se usan para comparar.':'Parte de este periodo es anterior al inicio de la app ('+dmes(INI())+'): esos días están incompletos.'}
  const prevOk=!INI()||range(-1).a>=INI();
  const ch=(v,p)=>p&&prevOk?((v>=p?'+':'−')+Math.abs(Math.round((v-p)/p*100))+'% vs. anterior'):'';
- $('#r-kpis').innerHTML=[['Ingresos',t.i,ch(t.i,prev.i)],['Gastos',t.g,ch(t.g,prev.g)],['Pagos a deudas',t.p,ch(t.p,prev.p)],['Ahorro',t.i-t.g-t.p,t.i?Math.round((t.i-t.g-t.p)/t.i*100)+'% de lo que entró':''],['De esto, gastos fijos',L.filter(m=>m.tipo==='gasto'&&m.fijo).reduce((a,m)=>a+m.monto,0),t.g?Math.round(L.filter(m=>m.tipo==='gasto'&&m.fijo).reduce((a,m)=>a+m.monto,0)/t.g*100)+'% de tus gastos':''],['Gastos variables',t.g-L.filter(m=>m.tipo==='gasto'&&m.fijo).reduce((a,m)=>a+m.monto,0),'']].map(([l,v,s])=>`<div class="kpi"><small>${l}</small><b>${fmt(v)}</b><em>${esc(s)}</em></div>`).join('');
+ $('#r-kpis').innerHTML=[['Ingresos',t.i,ch(t.i,prev.i)],['Gastos',t.g,ch(t.g,prev.g)],['Pagos a deudas',t.p,ch(t.p,prev.p)],['Ahorro',t.q,t.i?Math.round(t.q/t.i*100)+'% de lo que entró':(t.gc?'compras con tarjeta cuentan al pagarla':'')],['De esto, gastos fijos',L.filter(m=>m.tipo==='gasto'&&m.fijo).reduce((a,m)=>a+m.monto,0),t.g?Math.round(L.filter(m=>m.tipo==='gasto'&&m.fijo).reduce((a,m)=>a+m.monto,0)/t.g*100)+'% de tus gastos':''],['Gastos variables',t.g-L.filter(m=>m.tipo==='gasto'&&m.fijo).reduce((a,m)=>a+m.monto,0),'']].map(([l,v,s])=>`<div class="kpi"><small>${l}</small><b>${fmt(v)}</b><em>${esc(s)}</em></div>`).join('');
  const key=R.keys[0]&&R.keys[0].length===7?(f=>f.slice(0,7)):(f=>f);const ing=R.keys.map(()=>0),gas=R.keys.map(()=>0);
  for(const m of L){const i=R.keys.indexOf(key(m.fecha));if(i<0)continue;if(m.tipo==='ingreso')ing[i]+=m.monto;else if(m.tipo==='gasto')gas[i]+=m.monto}
  CH={labels:R.labels,ing,gas};drawChart();const rows=byCat(L,RC);bars($('#r-cats'),rows,t.g);

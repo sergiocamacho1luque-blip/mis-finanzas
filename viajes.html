@@ -156,9 +156,10 @@ const catOf=t=>{t=String(t||'').toLowerCase();for(const k in CK)if(CK[k].test(t)
 const catInfo=k=>CATS.find(c=>c[0]===k)||CATS[5];
 const EMOJIS=['✈️','🏖️','🏔️','🌎','🗽','🏕️','🚗','🛳️','🎒','🌴','🏝️','🗺️'];
 function parseMonto(v){if(typeof v==='number')return v;let s=String(v||'').toLowerCase().trim();if(!s)return 0;let mult=1;
- if(/mill[oó]n|millones|\bm\b/.test(s))mult=1e6;else if(/\bmil\b|\bk\b|lucas?|luca/.test(s))mult=1e3;
+ if(/mill[oó]n|millones|\d\s*m\b|\bm\b/.test(s))mult=1e6;else if(/\bmil\b|\d\s*k\b|\bk\b|lucas?|luca/.test(s))mult=1e3;
  let num=s.replace(/[^\d.,]/g,'');if(!num)return 0;
- if(mult>1){num=num.replace(',','.');if((num.match(/\./g)||[]).length>1)num=num.replace(/\./g,'')}
+ if(num.includes('.')&&num.includes(',')){const dec=num.lastIndexOf('.')>num.lastIndexOf(',')?'.':',';num=num.split(dec==='.'?',':'.').join('');if(dec===',')num=num.replace(',','.')}
+ else if(mult>1){num=num.replace(',','.');if((num.match(/\./g)||[]).length>1)num=num.replace(/\./g,'')}
  else if(/^\d{1,3}([.,]\d{3})+$/.test(num))num=num.replace(/[.,]/g,'');else num=num.replace(',','.');
  const n=parseFloat(num);return isFinite(n)?Math.round(n*mult*100)/100:0}
 function parseFrase(txt){const s=window.FIN_NUM?FIN_NUM.wordsToNumbers(String(txt||'')):String(txt||'');
