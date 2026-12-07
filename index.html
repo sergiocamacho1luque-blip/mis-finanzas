@@ -211,6 +211,9 @@ body:not([data-v=inicio]) header .big{font-size:28px;margin-bottom:0}
 .mc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .mc-head b{font-size:17px}
 @container (max-width:520px){#mc-p{flex:1 1 100%!important}}
+.mc-day{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--mute);margin:-4px 0 0}.mc-day select{flex:1;min-width:0;min-height:40px}
+.m-accl{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;color:var(--mute);margin:10px 0 4px}.m-accl select{flex:1;min-width:0;min-height:44px}.m-accl select.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+#m-accsum{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:10px 14px;margin:6px 0;font-size:14px}#m-accsum span{min-width:0;overflow-wrap:anywhere}
 .mc-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .mc-flow div{border-radius:12px;padding:8px 10px;background:var(--bg)}
 .mc-flow small{display:block;font-size:12px;color:var(--mute)}.mc-flow b{font-size:15px;white-space:nowrap}
@@ -307,6 +310,8 @@ body.oculto input:focus{filter:none}
   <h2>Movimientos</h2>
   <div class="card" id="m-chart" style="display:grid;gap:12px;margin-bottom:14px"></div>
   <input id="m-search" placeholder="Buscar por nota, categoría o cuenta" aria-label="Buscar">
+  <label class="m-accl">Pagado con<select id="m-acc"></select></label>
+  <div id="m-accsum" class="card" hidden></div>
   <div class="chips" id="m-filt"></div>
   <div id="m-list"></div>
 </section>
@@ -689,9 +694,10 @@ function renderInicio(){const A=alerts(),n=ALX?A.length:3;$('#alerts').innerHTML
  const PL=plata(),IR=PL.rows.filter(r=>!r.orphan).map(r=>[r.nombre+(r.known?'':' (falta saldo)'),Math.max(0,r.disp||0),ATC[r.tipo]||'#2e9e5b']);if(PL.bols)IR.push(['En bolsillos (ahorro aparte)',PL.bols,'#7a5cc4']);IR.sort((a,b)=>b[1]-a[1]);bars($('#i-plata'),IR,IR.reduce((a,r)=>a+r[1],0));{const h=$('#i-plata').closest('.card').previousElementSibling;if(h&&h.tagName==='H2')h.innerHTML='¿Dónde está tu plata? <small style="font-weight:600;color:var(--mute);font-size:14px">Disponible '+fmt(PL.disp)+'</small>'}
  const mes=S.movs.filter(m=>monthKey(m.fecha)===thisMonth());const rows=byCat(mes);bars($('#i-cats'),rows,rows.reduce((a,r)=>a+r[1],0));
  const L=sorted().slice(0,5);$('#i-last').innerHTML=L.length?L.map(m=>mvRow(m,m.id)).join('')+(S.movs.length>5?'<a class="back" href="#movs">Ver todo el historial ›</a>':''):'<p class="empty">Aún no has anotado nada. Prueba arriba: “gasté 12 mil en un café”.</p>'}
-let MP='mes',MCAT='';
+let MP='mes',MCAT='',MDAY='',MACC='';
+const movAcc=(m,id)=>{if(m.cuenta===id||m.destino===id)return true;if(m.tipo==='bolsillo'&&!m.cuenta){const b=S.bolsillos.find(x=>x.id===m.bolsillo);return!!b&&b.cuenta===id}return false};
 function renderMChart(){const n=new Date(),ym=today().slice(0,7),pm=iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7);
- const inP=m=>MP==='todo'||monthKey(m.fecha)===(MP==='mes'?ym:pm),P=S.movs.filter(inP),t=sums(P);
+ const inP=m=>(MP==='todo'||monthKey(m.fecha)===(MP==='mes'?ym:pm))&&(!MDAY||m.fecha===MDAY)&&(!MACC||movAcc(m,MACC)),P=S.movs.filter(inP),t=sums(P);
  const G=P.filter(m=>m.tipo==='gasto'),tot=G.reduce((a,m)=>a+m.monto,0),by={};
  for(const m of G){const k=m.cat&&CATS.some(c=>c.id===m.cat)?m.cat:'__';by[k]=(by[k]||0)+m.monto}
  let rows=Object.entries(by).map(([k,v])=>{const c=k==='__'?['__','Sin categoría','#c81e1e']:catOf(k);return{k,nombre:c[1],color:c[2],v}}).sort((a,b)=>b.v-a.v);
@@ -699,17 +705,23 @@ function renderMChart(){const n=new Date(),ym=today().slice(0,7),pm=iso(new Date
  const R=42,C=2*Math.PI*R;let off=0;const arcs=rows.map(r=>{const len=tot?r.v/tot*C:0,gap=rows.length>1?Math.min(1.2,len*0.25):0,s=`<circle cx="50" cy="50" r="${R}" fill="none" stroke="${esc(r.color)}" stroke-width="14" stroke-dasharray="${Math.max(0,len-gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" ${MCAT&&MCAT!==r.k?'opacity=".25"':''}/>`;off+=len;return s}).join('');
  const sel=rows.find(r=>r.k===MCAT),pname={mes:cap(n.toLocaleDateString('es-CO',{month:'long'})),ant:cap(new Date(n.getFullYear(),n.getMonth()-1,1).toLocaleDateString('es-CO',{month:'long'})),todo:'Todo'};
  $('#m-chart').innerHTML=`<div class="mc-head"><b>¿En qué se fue la plata?</b><div class="seg" id="mc-p" style="flex:none">${[['mes','Este mes'],['ant','Mes pasado'],['todo','Todo']].map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${MP===k}" style="min-height:36px;padding:0 10px;font-size:13px;white-space:nowrap;flex:1 1 auto">${l}</button>`).join('')}</div></div>
+ ${MP==='todo'?'':(()=>{const mk=MP==='mes'?ym:pm,ds={};for(const m of S.movs)if(monthKey(m.fecha)===mk&&(!MACC||movAcc(m,MACC)))ds[m.fecha]=(ds[m.fecha]||0)+1;const D=Object.keys(ds).sort().reverse();if(MDAY&&!D.includes(MDAY))D.unshift(MDAY);return `<label class="mc-day">Día<select id="mc-d"><option value="">Todo el mes</option>${D.map(d=>`<option value="${d}"${d===MDAY?' selected':''}>${esc(cap(pd(d).toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short'})))} · ${ds[d]||0} mov.</option>`).join('')}</select></label>`})()}
  <div class="mc-flow"><div><small>Entró</small><b style="color:var(--sea)">${fmt(t.i)}</b></div><div><small>Salió</small><b>${fmt(t.g+t.p)}</b></div><div><small>Quedó</small><b style="color:${t.i-t.g-t.p<0?'var(--red)':'inherit'}">${fmt(t.i-t.g-t.p)}</b></div></div>
- ${tot?`<div class="mc-body"><div class="mc-donut"><svg viewBox="0 0 100 100" role="img" aria-label="Gastos por categoría"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="14"/>${arcs}</svg><div class="ctr"><small>${sel?esc(sel.nombre):'Gastos · '+esc(pname[MP])}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}% del total</small>`:`<small>${G.length} ${G.length===1?'gasto':'gastos'}</small>`}</div></div>
+ ${tot?`<div class="mc-body"><div class="mc-donut"><svg viewBox="0 0 100 100" role="img" aria-label="Gastos por categoría"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="14"/>${arcs}</svg><div class="ctr"><small>${sel?esc(sel.nombre):'Gastos · '+esc((MDAY?pd(MDAY).toLocaleDateString('es-CO',{day:'numeric',month:'short'}):pname[MP]))}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}% del total</small>`:`<small>${G.length} ${G.length===1?'gasto':'gastos'}</small>`}</div></div>
  <div class="mc-leg">${rows.map(r=>`<button type="button" class="mc-li" data-k="${esc(r.k)}" aria-pressed="${MCAT===r.k}"><i style="background:${esc(r.color)}"></i><span>${esc(r.nombre)}</span><b>${fmt(r.v)}<small>${Math.round(r.v/tot*100)}%</small></b></button>`).join('')}
  <p class="hint" style="margin:2px 0 0;font-size:12px">${MCAT?'Mostrando solo esa categoría abajo. Toca otra vez para ver todo.':'Toca una categoría para ver solo sus movimientos.'}</p></div></div>`:`<p class="empty" style="padding:8px">Sin gastos en este periodo.</p>`}`;
- $$('#mc-p [data-p]').forEach(b=>b.onclick=()=>{MP=b.dataset.p;MCAT='';MVN=40;renderMovs()});
+ $$('#mc-p [data-p]').forEach(b=>b.onclick=()=>{MP=b.dataset.p;MCAT='';MDAY='';MVN=40;renderMovs()});if($('#mc-d'))$('#mc-d').onchange=e=>{MDAY=e.target.value;MCAT='';MVN=40;renderMovs()};
  $$('#m-chart .mc-li').forEach(b=>b.onclick=()=>{MCAT=MCAT===b.dataset.k?'':b.dataset.k;MCATS=(rows.find(r=>r.k===MCAT)||{}).ks||null;MVN=40;renderMovs()})}
 let MCATS=null;
 function renderMovs(){renderMChart();const filt=[['todos','Todos'],['gasto','Gastos'],['ingreso','Ingresos'],['pago','Pagos a deudas'],['bolsillo','Ahorros'],['pend','Por identificar']];
  $('#m-filt').innerHTML=filt.map(([k,l])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${MF===k}">${l}</button>`).join('');
  const q=norm($('#m-search').value);let L=sorted().filter(m=>MF==='todos'||(MF==='pend'?faltan(m).length>0:m.tipo===MF));
  if(MCAT){const n=new Date(),ym=today().slice(0,7),pm=iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7);L=L.filter(m=>m.tipo==='gasto'&&(MP==='todo'||monthKey(m.fecha)===(MP==='mes'?ym:pm))&&(MCAT==='__rest'?(MCATS||[]).includes(m.cat&&CATS.some(c=>c.id===m.cat)?m.cat:'__'):MCAT==='__'?!(m.cat&&CATS.some(c=>c.id===m.cat)):m.cat===MCAT))}
+ if(MDAY)L=L.filter(m=>m.fecha===MDAY);if(MACC)L=L.filter(m=>movAcc(m,MACC));
+ {const sel=$('#m-acc'),CU=S.cuentas.filter(c=>c.tipo!=='credito'),CR=S.cuentas.filter(c=>c.tipo==='credito'),o=c=>`<option value="${esc(c.id)}"${c.id===MACC?' selected':''}>${esc(c.nombre)}</option>`;
+  sel.innerHTML=`<option value="">Todas las cuentas y tarjetas</option>${CU.length?`<optgroup label="Cuentas y efectivo">${CU.map(o).join('')}</optgroup>`:''}${CR.length?`<optgroup label="Tarjetas de crédito">${CR.map(o).join('')}</optgroup>`:''}`;sel.classList.toggle('on',!!MACC);
+  const sm=$('#m-accsum');if(MACC||MDAY){let sal=0,ent=0;for(const m of L){const out=m.tipo==='gasto'||m.tipo==='pago'||(m.tipo==='transfer'&&(!MACC||m.cuenta===MACC))||(m.tipo==='bolsillo'&&m.accion!=='retiro'),inn=m.tipo==='ingreso'||(m.tipo==='transfer'&&MACC&&m.destino===MACC)||(m.tipo==='bolsillo'&&m.accion==='retiro');if(m.tipo==='transfer'&&!MACC)continue;if(out)sal+=m.monto;else if(inn)ent+=m.monto}
+   sm.hidden=false;sm.innerHTML=`<span>${L.length} ${L.length===1?'movimiento':'movimientos'}${MACC?' con <b>'+esc(accName(MACC))+'</b>':''}${MDAY?' el '+esc(pd(MDAY).toLocaleDateString('es-CO',{day:'numeric',month:'long'})):''}</span><span>Salió <b>${fmt(sal)}</b>${ent?' · Entró <b>'+fmt(ent)+'</b>':''}</span><button type="button" class="lnk" id="m-clr">Quitar filtros</button>`;$('#m-clr').onclick=()=>{MACC='';MDAY='';MVN=40;renderMovs()}}else sm.hidden=true}
  if(q)L=L.filter(m=>norm([m.nota,catOf(m.cat)[1],accName(m.cuenta),m.tipo==='pago'?debtName(m.deuda):''].join(' ')).includes(q));
  let h='',last='';for(const m of L.slice(0,MVN)){if(m.fecha!==last){last=m.fecha;h+=`<p class="day">${esc(dayLab(m.fecha))}</p>`}h+=mvRow(m,m.id)}
  $('#m-list').innerHTML=(h||'<p class="empty">No hay movimientos con ese filtro.</p>')+(L.length>MVN?`<button type="button" class="ghost more" id="mv-more">Ver más (${L.length-MVN} restantes)</button>`:'');if($('#mv-more'))$('#mv-more').onclick=()=>{MVN+=40;renderMovs()}}
@@ -1480,6 +1492,7 @@ $$('#ex .chip').forEach(b=>b.onclick=()=>{$('#q').value=b.textContent;$('#q').fo
 $('#fab').onclick=()=>openMov({});
 {let ly=0,tm;const onS=()=>{const y=document.documentElement.classList.contains('vp')?$('#app').scrollTop:scrollY,f=$('#fab');if(y>ly+6&&y>80)f.classList.add('away');else if(y<ly-6)f.classList.remove('away');ly=y;clearTimeout(tm);tm=setTimeout(()=>f.classList.remove('away'),1200)};addEventListener('scroll',onS,{passive:true});$('#app').addEventListener('scroll',onS,{passive:true})}
 $('#m-search').addEventListener('input',()=>{MVN=40;renderMovs()});
+$('#m-acc').onchange=e=>{MACC=e.target.value;MVN=40;renderMovs()};
 $('#m-filt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){MF=b.dataset.f;MVN=40;renderMovs()}});
 document.addEventListener('click',e=>{const r=e.target.closest('.mv[data-id]');if(r){const m=S.movs.find(x=>x.id===r.dataset.id);if(m)openMov(m)}});
 $('#r-mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){P=b.dataset.m==='dia'?{mode:'dia',a:today(),off:0}:{mode:b.dataset.m,off:0};RAX=false;renderResumen()}});
