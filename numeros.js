@@ -14,8 +14,16 @@
   const MIL = new Set(['mil', 'luca', 'lucas', 'k']);
   const MILLON = new Set(['millon', 'millones', 'palo', 'palos']);
   const UNIT = /^(pesos?|dolares?|usd|euros?|eur|soles?|reales?|libras?|lucas?|barras?)$/;
+  // formas de escribir montos en Colombia: 3'500.000 · 1 200 000 · 35 900 · 1.5 millones · 2,5 palos · 1.5 mil
+  function normAmounts(s) {
+    return String(s || '')
+      .replace(/(\d{1,3})\s*['’´`]\s*(\d{3})(?:[.,](\d{3}))?(?![\d])/g, (m, a, b, c) => a + b + (c || '000'))
+      .replace(/(^|[^\d.,])(\d{1,3})((?:\s\d{3})+)(?![\d.,])/g, (m, p, a, b) => p + a + b.replace(/\s/g, ''))
+      .replace(/(\d+)[.,](\d{1,2})\s*(millones|mill[oó]n|palos?)\b/gi, (m, a, b) => String(Math.round(parseFloat(a + '.' + b) * 1e6)))
+      .replace(/(\d+)[.,](\d)\s*(mil|lucas?)\b/gi, (m, a, b) => String(Math.round(parseFloat(a + '.' + b) * 1e3)));
+  }
   function wordsToNumbers(text) {
-    const toks = String(text || '').split(/(\s+)/);
+    const toks = normAmounts(text).split(/(\s+)/);
     const out = [];
     let i = 0;
     while (i < toks.length) {
@@ -56,6 +64,6 @@
     }
     return out.join('');
   }
-  root.FIN_NUM = { wordsToNumbers };
-  if (typeof module !== 'undefined') module.exports = { wordsToNumbers };
+  root.FIN_NUM = { wordsToNumbers, normAmounts };
+  if (typeof module !== 'undefined') module.exports = { wordsToNumbers, normAmounts };
 })(typeof window !== 'undefined' ? window : globalThis);
