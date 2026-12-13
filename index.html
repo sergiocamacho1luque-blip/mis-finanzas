@@ -1334,11 +1334,28 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
    box.scrollIntoView({block:'start'});const go=()=>{F.dupOk=true;$('#sform').requestSubmit()};
    if($('#fd-same'))$('#fd-same').onclick=()=>{closeSheet();toast('No se guardó: '+f.nombre+' ya estaba pagado este mes.')};
    $('#fd-otro').onclick=()=>{if(hit.forced){F.forceId='';if(F.keep)delete F.keep.fijo}go()};if($('#fd-fx'))$('#fd-fx').onclick=()=>{F.forceId='fx-'+f.id+'-'+hit.ym;F.keep=Object.assign({},F.keep||{},{fijo:f.id});go()};return}}
-  const isNew=!F.id,split=F.split&&monto>F.split?F.split:0;closeSheet();
+  let negPre=null;if(F.blkMode!=='pagar'&&(F.tipo==='gasto'||F.tipo==='pago'||F.tipo==='transfer')&&d.cuenta&&!d.prueba){const ca=S.cuentas.find(c=>c.id===d.cuenta);let disp=ca&&ca.tipo!=='credito'?cuentaSaldo(ca):null;
+   if(disp!==null){const om=F.id&&S.movs.find(m=>m.id===F.id);if(om&&om.cuenta===d.cuenta)disp+=om.tipo==='ingreso'?-om.monto:(om.tipo==='gasto'||om.tipo==='pago'||om.tipo==='transfer')?om.monto:0;if(om&&om.tipo==='transfer'&&om.destino===d.cuenta)disp-=om.monto;
+    const falta=monto-Math.max(0,disp);if(falta>0){
+     if(F.neg&&F.neg.b){const bo=S.bolsillos.find(x=>x.id===F.neg.b);if(!bo||bSaldo(bo)<falta){toast('Ese bolsillo no alcanza: tiene '+fmt(Math.max(0,bo?bSaldo(bo):0))+' y faltan '+fmt(falta)+'.');return}
+      negPre={tipo:'bolsillo',accion:'retiro',bolsillo:bo.id,cuenta:d.cuenta,monto:falta,prestado:F.neg.p,recordar:F.neg.p?'semanal':'',devolverAntes:'',visto:'',fecha:d.fecha,nota:(F.neg.p?'Préstamo para ':'Para ')+(d.nota||(F.tipo==='transfer'?'pasar a '+accName(d.destino):'un '+(F.tipo==='pago'?'pago':'gasto'))),creado:d.creado-1}}
+     else{const bols=S.bolsillos.filter(b=>b.cuenta===d.cuenta&&bSaldo(b)>0).sort((a,b)=>bSaldo(b)-bSaldo(a));let box=$('#f-neg');if(!box){$('#sform h3').insertAdjacentHTML('afterend','<div id="f-neg" class="card" style="display:grid;gap:8px;border-color:var(--red)"></div>');box=$('#f-neg')}
+      F.neg={b:'',p:true};
+      box.innerHTML=`<b>⚠️ En ${esc(ca.nombre)} solo hay ${fmt(Math.max(0,disp))} libres (sin contar bolsillos). Faltan ${fmt(falta)}.</b><small>Una cuenta no puede quedar en negativo.${bols.length?' Si lo que falta salió de un bolsillo, elígelo:':''}</small>`+
+       (bols.length?`<select id="fn-b"><option value="">Elige el bolsillo…</option>${bols.map(b=>`<option value="${esc(b.id)}">${esc(b.nombre)} · tiene ${fmt(bSaldo(b))}</option>`).join('')}</select>
+       <div class="cmp" id="fn-p"><button type="button" data-p="1" aria-pressed="true"><b>Es un préstamo</b>Lo devuelvo al bolsillo.</button><button type="button" data-p="0" aria-pressed="false"><b>Es un retiro</b>No lo devuelvo.</button></div>
+       <button type="button" class="pri" id="fn-go">Sacar ${fmt(falta)} del bolsillo y guardar</button>`:'')+
+       `<div class="row" style="flex-wrap:wrap;justify-content:flex-start">${F.tipo==='gasto'?'<button type="button" class="ghost" id="fn-ing">Ah, era un ingreso</button>':''}<button type="button" class="ghost" id="fn-acc">Cambiar de cuenta o valor</button></div>`;
+      box.scrollIntoView({block:'start'});
+      $$('#fn-p button').forEach(x=>x.onclick=()=>{F.neg.p=x.dataset.p==='1';$$('#fn-p button').forEach(y=>y.setAttribute('aria-pressed',y===x))});
+      if($('#fn-go'))$('#fn-go').onclick=()=>{const v=$('#fn-b').value;if(!v){toast('Elige de qué bolsillo sale.');$('#fn-b').focus();return}F.neg.b=v;$('#sform').requestSubmit()};
+      if($('#fn-ing'))$('#fn-ing').onclick=()=>{box.remove();F.neg=null;setTipo('ingreso');toast('Listo, ahora es un ingreso. Revisa la categoría y toca Guardar.')};
+      $('#fn-acc').onclick=()=>{box.remove();F.neg=null;$('#f-acc').focus()};return}}}}
+  const isNew=!F.id,split=F.split&&monto>F.split?F.split:0;closeSheet();const pid=negPre?await put('movs',null,negPre):null;
   if(split){const a=Object.assign({},d,{monto:split,modo:'minimo'}),b=Object.assign({},d,{monto:monto-split,modo:'plazo',creado:d.creado+1});
    const i1=await put('movs',null,a),i2=await put('movs',null,b);if(F.rec)await recMark(F.rec.id,F.rec.key,i1);toast('Anotado: mínimo '+fmt(split)+' + abono a plazo '+fmt(monto-split),async()=>{await del('movs',i1);await del('movs',i2)});return}
   if(F.rec){d.recordatorio=F.rec.id;d.recKey=F.rec.key}Object.assign(d,F.keep||{});
-  const nid=await put('movs',F.id||F.forceId||null,d);if(F.rec)await recMark(F.rec.id,F.rec.key,nid);
+  const nid=await put('movs',F.id||F.forceId||null,d);if(pid){toast((negPre.prestado?'Préstamo de ':'Sacaste ')+fmt(negPre.monto)+' de '+bolName(negPre.bolsillo)+' y anotado '+fmt(monto),async()=>{await del('movs',pid);if(isNew)await del('movs',nid)});return}if(F.rec)await recMark(F.rec.id,F.rec.key,nid);
   toast((isNew?'Anotado: ':'Actualizado: ')+fmt(monto)+(faltan(d).length?' · queda por identificar: '+faltan(d).map(k=>FL[k]).join(', '):''),isNew?()=>del('movs',nid):null)}
  else if(k==='deuda'){const nombre=$('#f-nom').value.trim();if(!nombre){toast('Ponle un nombre.');return}
   let tasa=parseFloat(String($('#f-tasa').value).replace(',','.'))||0;if($('#f-unit').value==='ea')tasa=(Math.pow(1+tasa/100,1/12)-1)*100;
@@ -1405,6 +1422,7 @@ sform.addEventListener('submit',async e=>{e.preventDefault();const k=F.kind;if(k
  else if(k==='bmov'){const monto=digits($('#fb-m').value);if(!monto){toast('Escribe el monto.');return}
   const bid=$('#fb-b').value,b=S.bolsillos.find(x=>x.id===bid)||{nombre:'un bolsillo por identificar'};
   const base={tipo:'bolsillo',bolsillo:bid,cuenta:b.cuenta||$('#fb-c').value,fecha:$('#fb-f').value||today(),nota:$('#fb-n').value.trim(),creado:F.creado||Date.now()};if(F.prueba){base.prueba=true;base.expira=F.expira||Date.now()+TTL}
+  if((F.accion==='retiro'||F.accion==='mover')&&b.id&&!F.prueba){const om=F.id&&S.movs.find(m=>m.id===F.id),av=bSaldo(b)+(om&&om.bolsillo===b.id&&om.accion==='retiro'?om.monto:0);if(monto>av){toast('El bolsillo '+b.nombre+' solo tiene '+fmt(Math.max(0,av))+'. No puedes sacar más de lo que hay.');return}}
   if(F.accion==='mover'){const b2id=$('#fb-b2').value,b2=S.bolsillos.find(x=>x.id===b2id);if(!bid||!b2){toast('Elige de qué bolsillo sale y a cuál entra.');return}if(bid===b2id){toast('Elige dos bolsillos distintos.');return}
    closeSheet();const nota=base.nota;const i1=await put('movs',null,Object.assign({},base,{accion:'retiro',entreBolsillos:true,monto,prestado:false,cuenta:'',nota:nota||'Pasó al bolsillo '+b2.nombre}));
    const i2=await put('movs',null,Object.assign({},base,{bolsillo:b2id,accion:'aporte',entreBolsillos:true,monto,cuenta:b.cuenta&&b2.cuenta&&b.cuenta!==b2.cuenta?b.cuenta:'',nota:nota||'Viene del bolsillo '+b.nombre,creado:base.creado+1}));
