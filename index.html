@@ -162,8 +162,8 @@ nav a svg{width:24px;height:24px}nav a.on{color:var(--acc);font-weight:800}
 @media(prefers-reduced-motion:reduce){.fab{transition:none}}
 .sheet{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 .sheet[hidden]{display:none}
-.scrim{position:absolute;inset:0;background:#0008}
-.panel{position:relative;background:var(--card);width:min(560px,100%);max-height:min(88vh,100%);max-height:min(88dvh,100%);overflow:auto;overscroll-behavior:contain;border-radius:20px;padding:18px 16px;display:grid;gap:12px;align-content:start;box-shadow:0 18px 50px #0006;animation:pop .18s ease-out}
+.scrim{position:absolute;inset:0;background:#0008;touch-action:none}
+.panel{position:relative;background:var(--card);width:min(560px,100%);max-height:min(88vh,100%);max-height:min(88dvh,100%);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:20px;padding:18px 16px;display:grid;gap:12px;align-content:start;box-shadow:0 18px 50px #0006;animation:pop .18s ease-out}
 @keyframes pop{from{transform:scale(.96);opacity:0}}
 @media(prefers-reduced-motion:reduce){.panel{animation:none}}
 .panel h3{margin:0;font-size:20px}
@@ -1240,10 +1240,17 @@ let lastY=null;addEventListener('pointerdown',e=>{lastY=e.clientY},true);
 function placeSheet(){const tall=innerHeight>(screen.height||900)*1.15&&!document.documentElement.classList.contains('vp');
  if(tall&&lastY!==null){sheet.style.alignItems='flex-start';sheet.style.paddingTop=Math.max(12,Math.min(lastY-160,innerHeight-sform.offsetHeight-12))+'px';sform.style.maxHeight=Math.min(screen.height||800,900)*0.85+'px'}
  else{sheet.style.alignItems='';sheet.style.paddingTop='';sform.style.maxHeight=''}}
-function openSheet(html){sform.innerHTML=html;sheet.hidden=false;sform.scrollTop=0;placeSheet();setTimeout(()=>{const f=sform.querySelector('[autofocus]');if(f)f.focus()},50)}
-function closeSheet(){sheet.hidden=true;sheet.style.height='';sheet.style.top=''}
-if(window.visualViewport){const vv=visualViewport,fit=()=>{if(sheet.hidden||document.documentElement.classList.contains('vp'))return;const kb=innerHeight-vv.height>120;sheet.style.height=kb?vv.height+'px':'';sheet.style.top=kb?vv.offsetTop+'px':'';sheet.style.bottom=kb?'auto':''};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
-sform.addEventListener('focusin',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)});
+let lockY=null;const isVP=()=>document.documentElement.classList.contains('vp');
+function lockBg(){if(lockY!==null||isVP())return;lockY=scrollY;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0';b.width='100%'}
+function unlockBg(){if(lockY===null)return;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';const y=lockY;lockY=null;scrollTo(0,y)}
+function openSheet(html){sform.innerHTML=html;lockBg();sheet.hidden=false;sform.scrollTop=0;placeSheet();setTimeout(()=>{const f=sform.querySelector('[autofocus]');if(f)f.focus()},50)}
+function closeSheet(){sheet.hidden=true;sheet.style.height='';sheet.style.top='';sheet.style.bottom='';unlockBg()}
+if(window.visualViewport){const vv=visualViewport;let raf=0;const fit=()=>{raf=0;if(sheet.hidden||isVP())return;const kb=innerHeight-vv.height>120,h=kb?vv.height+'px':'',t=kb?vv.offsetTop+'px':'';if(sheet.style.height!==h)sheet.style.height=h;if(sheet.style.top!==t)sheet.style.top=t;sheet.style.bottom=kb?'auto':''},q=()=>{if(!raf)raf=requestAnimationFrame(fit)};vv.addEventListener('resize',q);vv.addEventListener('scroll',q)}
+{let touchAt=0;sform.addEventListener('touchmove',()=>{touchAt=Date.now()},{passive:true});
+ sform.addEventListener('focusin',e=>{const t=e.target;if(!/INPUT|SELECT|TEXTAREA/.test(t.tagName))return;
+  setTimeout(()=>{if(document.activeElement!==t||sheet.hidden||Date.now()-touchAt<600)return;const vv=window.visualViewport,pr=sform.getBoundingClientRect(),r=t.getBoundingClientRect();
+   const top=pr.top+10,bot=Math.min(pr.bottom,vv?vv.offsetTop+vv.height:innerHeight)-10;
+   if(r.top<top)sform.scrollTop-=top-r.top;else if(r.bottom>bot)sform.scrollTop+=Math.min(r.bottom-bot,r.top-top)},350)})}
 sheet.addEventListener('click',e=>{if(e.target.closest('[data-close]')){closeSheet();return}const d=e.target.closest('[data-rdel]');if(d){const row=d.closest('[data-fh],[data-py]'),box=row&&row.parentNode,html=row.outerHTML,next=row.nextSibling;row.remove();
  toast('Fila eliminada. Toca Guardar para confirmar.',()=>{const t=document.createElement('div');t.innerHTML=html;box.insertBefore(t.firstChild,next&&next.parentNode===box?next:null)})}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});

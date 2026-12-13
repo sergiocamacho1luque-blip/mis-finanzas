@@ -280,14 +280,20 @@ function renderGrupo(g){const el=$('#t-grupo'),mm=membersOf(g.id),me=meIn(g.id),
 
 // ---------- hojas ----------
 const sheet=$('#sheet'),sform=$('#sform');
-function openSheet(html,onSubmit){sform.innerHTML='<button type="button" class="x" data-close aria-label="Cerrar">×</button>'+html;sheet.hidden=false;
+let lockY=null;function lockBg(){if(lockY!==null)return;lockY=scrollY;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0';b.width='100%'}
+function unlockBg(){if(lockY===null)return;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';const y=lockY;lockY=null;scrollTo(0,y)}
+function openSheet(html,onSubmit){lockBg();sform.innerHTML='<button type="button" class="x" data-close aria-label="Cerrar">×</button>'+html;sheet.hidden=false;
  sform.onsubmit=e=>{e.preventDefault();onSubmit&&onSubmit()};sform.scrollTop=0;
  const f=sform.querySelector('[autofocus]');if(f&&matchMedia('(hover:hover)').matches)setTimeout(()=>f.focus(),50)}
-function closeSheet(){sheet.hidden=true;sform.innerHTML='';sheet.style.height='';sheet.style.top=''}
+function closeSheet(){sheet.hidden=true;sform.innerHTML='';sheet.style.height='';sheet.style.top='';unlockBg()}
 sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('[data-close]'))closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
-if(window.visualViewport){const vv=visualViewport,fit=()=>{if(sheet.hidden)return;const kb=innerHeight-vv.height>120;sheet.style.height=kb?vv.height+'px':'';sheet.style.top=kb?vv.offsetTop+'px':''};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
-sform.addEventListener('focusin',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)});
+if(window.visualViewport){const vv=visualViewport;let raf=0;const fit=()=>{raf=0;if(sheet.hidden)return;const kb=innerHeight-vv.height>120,h=kb?vv.height+'px':'',t=kb?vv.offsetTop+'px':'';if(sheet.style.height!==h)sheet.style.height=h;if(sheet.style.top!==t)sheet.style.top=t},q=()=>{if(!raf)raf=requestAnimationFrame(fit)};vv.addEventListener('resize',q);vv.addEventListener('scroll',q)}
+{let touchAt=0;sform.addEventListener('touchmove',()=>{touchAt=Date.now()},{passive:true});
+ sform.addEventListener('focusin',e=>{const t=e.target;if(!/INPUT|SELECT|TEXTAREA/.test(t.tagName))return;
+  setTimeout(()=>{if(document.activeElement!==t||sheet.hidden||Date.now()-touchAt<600)return;const vv=window.visualViewport,pr=sform.getBoundingClientRect(),r=t.getBoundingClientRect();
+   const top=pr.top+10,bot=Math.min(pr.bottom,vv?vv.offsetTop+vv.height:innerHeight)-10;
+   if(r.top<top)sform.scrollTop-=top-r.top;else if(r.bottom>bot)sform.scrollTop+=Math.min(r.bottom-bot,r.top-top)},350)})}
 function confirmSheet(title,text,btn,fn){openSheet(`<h3>${esc(title)}</h3><p style="margin:0">${esc(text)}</p><div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn danger">${esc(btn)}</button></div>`,()=>{closeSheet();fn()})}
 
 // grupo: crear / editar
