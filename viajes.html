@@ -267,7 +267,7 @@ if(window.visualViewport){const vv=visualViewport;let raf=0;const fit=()=>{raf=0
 {let touchAt=0;sform.addEventListener('touchmove',()=>{touchAt=Date.now()},{passive:true});
  sform.addEventListener('focusin',e=>{const t=e.target;if(!/INPUT|SELECT|TEXTAREA/.test(t.tagName))return;
   setTimeout(()=>{if(document.activeElement!==t||sheet.hidden||Date.now()-touchAt<600)return;const vv=window.visualViewport,pr=sform.getBoundingClientRect(),r=t.getBoundingClientRect();
-   const top=pr.top+10,bot=Math.min(pr.bottom,vv?vv.offsetTop+vv.height:innerHeight)-10;
+   const bar=sform.lastElementChild,bh=bar&&bar!==t&&getComputedStyle(bar).position==='sticky'?bar.offsetHeight:0;const top=pr.top+10,bot=Math.min(pr.bottom,vv?vv.offsetTop+vv.height:innerHeight)-10-bh;
    if(r.top<top)sform.scrollTop-=top-r.top;else if(r.bottom>bot)sform.scrollTop+=Math.min(r.bottom-bot,r.top-top)},350)})}
 function confirmSheet(title,text,btn,fn){openSheet(`<h3>${esc(title)}</h3><p style="margin:0">${esc(text)}</p><div class="row end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn danger">${esc(btn)}</button></div>`,()=>{closeSheet();fn()})}
 
